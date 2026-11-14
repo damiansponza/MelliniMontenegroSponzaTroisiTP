@@ -4,6 +4,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.JoinColumn;
 @Entity
 public class Ciudad {
 	
@@ -14,7 +15,8 @@ public class Ciudad {
 	
 	private String nombre;
 	
-	@ManyToOne()
+	@ManyToOne
+	@JoinColumn(name = "provincia_id")
 	private Provincia provincia;
 	
 	

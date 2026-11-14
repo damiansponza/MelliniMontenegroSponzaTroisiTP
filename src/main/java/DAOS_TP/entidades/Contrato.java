@@ -2,6 +2,7 @@
 package DAOS_TP.entidades;
 
 import java.math.BigDecimal;
+import jakarta.persistence.JoinColumn;
 import java.util.Calendar;
 import java.util.Date;
 
@@ -30,8 +31,9 @@ public class Contrato {
     private Integer duracionMeses;
     
     @ManyToOne
+    @JoinColumn(name = "propiedad_id")
     private Propiedad propiedad;
-
+  
     @ManyToOne
     private Persona inquilino;
 

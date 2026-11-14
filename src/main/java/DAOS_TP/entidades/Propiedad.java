@@ -33,9 +33,11 @@ public class Propiedad {
     private String barrio;
 
     @ManyToOne
+    @JoinColumn(name = "ciudad_id")
     private Ciudad ciudad;
 
     @ManyToOne
+    @JoinColumn(name = "propietario_dni", referencedColumnName = "dni")
     private Persona propietario;
 
     @Enumerated(EnumType.STRING)

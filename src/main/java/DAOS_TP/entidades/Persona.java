@@ -9,6 +9,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.persistence.JoinColumn;
 @Entity
 public class Persona {
 
@@ -29,6 +30,7 @@ public class Persona {
 	private Collection<String> notas;
 	
 	@ManyToOne
+	@JoinColumn(name = "ciudad_id")
 	private Ciudad ciudad;
 	
 	
