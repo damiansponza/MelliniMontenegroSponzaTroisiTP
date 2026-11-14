@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * Elián Montenegro - elianmonte@gmail.com
  * Alejandro Troisi - troisi.alejandro@gmail.com
  * Pedro Antonio Melini - antoniomelini@hotmail.com
+ */
 
 
 @SpringBootApplication
