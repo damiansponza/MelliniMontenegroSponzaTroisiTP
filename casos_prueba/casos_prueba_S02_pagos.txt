@@ -1,0 +1,137 @@
+
+PARTE A: CASOS DE PRUEBA INDIVIDUALES S02 (6 CASOS REQUERIDOS)
+
+
+[CASO 01] Operacion principal exitosa: Registrar el pago total de una factura pendiente
+- Datos necesarios: Factura ID 2 en estado PENDIENTE (importe = 350000.00). Se abona el total sin interes (interes = 0.00) mediante TRANSFERENCIA; fechaPago se autocompleta con la fecha actual.
+- Codigo HTTP esperado: 201 Created
+- Resultado esperado: Devuelve el pago creado con su id autogenerado, header Location, enlaces HATEOAS ("self" y "factura"), y actualiza en la misma transaccion el estado de la Factura 2 a PAGADA.
+
+curl --location --request POST 'http://localhost:8081/pagos' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "facturaId": 2,
+    "medioPago": "TRANSFERENCIA",
+    "importePagado": 350000.00,
+    "interes": 0.00
+}'
+
+
+[CASO 02] Consulta por identificador: Obtener un pago existente por su ID
+- Datos necesarios: Pago ID 1 precargado en base de datos (asociado a Factura ID 1).
+- Codigo HTTP esperado: 200 OK
+- Resultado esperado: JSON con los datos del pago (id=1, facturaId=1, medioPago="TRANSFERENCIA", importePagado=350000.00, interes=0.00) y enlaces HATEOAS "_links.self" y "_links.factura".
+
+curl --location --request GET 'http://localhost:8081/pagos/1'
+
+
+[CASO 03] Listado con filtro: Consultar el pago asociado a una factura especifica
+- Datos necesarios: Pago ID 1 asociado a Factura ID 1.
+- Codigo HTTP esperado: 200 OK
+- Resultado esperado: Lista JSON con el unico pago perteneciente a la Factura ID 1, incluyendo sus enlaces HATEOAS.
+
+curl --location --request GET 'http://localhost:8081/pagos?facturaId=1'
+
+
+[CASO 04] Rechazo por datos invalidos: Intento de pago parcial (importe menor a factura + interes)
+- Datos necesarios: Factura ID 3 (importe = 350000.00). Se intenta abonar 200000.00 con interes 0.00.
+- Codigo HTTP esperado: 400 Bad Request
+- Resultado esperado: JSON de error indicando que no se admiten pagos parciales (importePagado debe ser igual a importe de factura + interes). La Factura ID 3 no cambia a PAGADA ni se guarda registro parcial en pagos.
+
+curl --location --request POST 'http://localhost:8081/pagos' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "facturaId": 3,
+    "medioPago": "EFECTIVO",
+    "importePagado": 200000.00,
+    "interes": 0.00
+}'
+
+
+[CASO 05] Rechazo por recurso inexistente: Intento de registrar pago sobre una factura inexistente
+- Datos necesarios: facturaId = 9999 (no existe en la tabla facturas).
+- Codigo HTTP esperado: 404 Not Found
+- Resultado esperado: JSON de error {"atributo":"facturaId","error":"No se encontró la factura asociada."}.
+
+curl --location --request POST 'http://localhost:8081/pagos' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "facturaId": 9999,
+    "medioPago": "DEBITO",
+    "importePagado": 350000.00,
+    "interes": 0.00
+}'
+
+
+[CASO 06] Rechazo por conflicto de negocio: Intento de pagar una factura ya pagada (o anulada)
+- Datos necesarios: Factura ID 1 ya se encuentra en estado PAGADA (y posee Pago ID 1).
+- Codigo HTTP esperado: 409 Conflict
+- Resultado esperado: JSON de error {"atributo":"facturaId","error":"La factura ya se encuentra pagada y no admite más de un pago."}.
+  (Variante adicional incluida sobre Factura ID 4 ANULADA -> tambien retorna 409 Conflict).
+
+curl --location --request POST 'http://localhost:8081/pagos' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "facturaId": 1,
+    "medioPago": "EFECTIVO",
+    "importePagado": 350000.00,
+    "interes": 0.00
+}'
+
+
+
+PARTE B: RECORRIDO INTEGRADOR 1 - FACTURACION Y PAGO (S01 + S02)
+
+Objetivo: Emitir una factura, registrar su pago con interes, consultar la factura
+pagada, acceder al pago mediante su enlace HATEOAS y comprobar que un segundo
+pago sea rechazado sin dejar registros parciales.
+
+[PASO 1] Emitir nueva factura mensual para el contrato activo 1001 (periodo 2026-12)
+- Codigo HTTP esperado: 201 Created
+- Resultado esperado: Crea la Factura (ej. id = 5) en estado PENDIENTE con importe = 350000.00, enlaces HATEOAS "self" y "contrato" (sin enlace "pago" aun).
+
+curl --location --request POST 'http://localhost:8081/facturas' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "numeroContrato": 1001,
+    "periodo": "2026-12",
+    "concepto": "Alquiler mensual Diciembre 2026"
+}'
+
+[PASO 2] Registrar el pago total de la factura emitida incluyendo interes (350000 + 15000 = 365000)
+- Codigo HTTP esperado: 201 Created
+- Resultado esperado: Crea el Pago (ej. id = 3) y actualiza en la misma transaccion la Factura 5 a estado PAGADA.
+
+curl --location --request POST 'http://localhost:8081/pagos' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "facturaId": 5,
+    "medioPago": "DEBITO",
+    "importePagado": 365000.00,
+    "interes": 15000.00
+}'
+
+[PASO 3] Consultar la factura pagada y verificar estado PAGADA + enlace HATEOAS "pago"
+- Codigo HTTP esperado: 200 OK
+- Resultado esperado: Estado "PAGADA" e inclusion del link "_links.pago.href": "http://localhost:8081/pagos/3".
+
+curl --location --request GET 'http://localhost:8081/facturas/5'
+
+[PASO 4] Acceder al pago siguiendo el enlace HATEOAS devuelto en la factura
+- Codigo HTTP esperado: 200 OK
+- Resultado esperado: Datos completos del pago registrado con "_links.self" y "_links.factura".
+
+curl --location --request GET 'http://localhost:8081/pagos/3'
+
+[PASO 5] Intentar registrar un segundo pago sobre la misma factura
+- Codigo HTTP esperado: 409 Conflict
+- Resultado esperado: Rechazo por conflicto de negocio; se mantiene un unico pago asociado a la factura.
+
+curl --location --request POST 'http://localhost:8081/pagos' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "facturaId": 5,
+    "medioPago": "TRANSFERENCIA",
+    "importePagado": 365000.00,
+    "interes": 15000.00
+}'

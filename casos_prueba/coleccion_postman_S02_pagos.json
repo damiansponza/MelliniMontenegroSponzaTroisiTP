@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "DAOS 2026 - HogarYA - S02 Pagos y Recorrido Integrador 1",
+    "description": "Casos de prueba reproducibles de S02 Pagos (Elián Montenegro) y recorrido integrado de Facturación y Pago (S01 + S02).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "S02 - Casos Individuales Pagos",
+      "item": [
+        {
+          "name": "01 - Registrar pago exitoso (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"facturaId\": 2,\n    \"medioPago\": \"TRANSFERENCIA\",\n    \"importePagado\": 350000.00,\n    \"interes\": 0.00\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/pagos",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos"]
+            }
+          }
+        },
+        {
+          "name": "02 - Consultar pago por ID (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/pagos/1",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos", "1"]
+            }
+          }
+        },
+        {
+          "name": "03 - Listar pagos filtrando por facturaId (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/pagos?facturaId=1",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos"],
+              "query": [
+                { "key": "facturaId", "value": "1" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "04 - Rechazo por datos inválidos - pago parcial (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"facturaId\": 3,\n    \"medioPago\": \"EFECTIVO\",\n    \"importePagado\": 200000.00,\n    \"interes\": 0.00\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/pagos",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos"]
+            }
+          }
+        },
+        {
+          "name": "05 - Rechazo por recurso inexistente - factura inexistente (404 Not Found)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"facturaId\": 9999,\n    \"medioPago\": \"DEBITO\",\n    \"importePagado\": 350000.00,\n    \"interes\": 0.00\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/pagos",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos"]
+            }
+          }
+        },
+        {
+          "name": "06 - Rechazo por conflicto de negocio - factura ya pagada (409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"facturaId\": 1,\n    \"medioPago\": \"EFECTIVO\",\n    \"importePagado\": 350000.00,\n    \"interes\": 0.00\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/pagos",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recorrido Integrador 1 - Facturación y Pago",
+      "item": [
+        {
+          "name": "Paso 1 - Emitir factura mensual 2026-12 (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"numeroContrato\": 1001,\n    \"periodo\": \"2026-12\",\n    \"concepto\": \"Alquiler mensual Diciembre 2026\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/facturas",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["facturas"]
+            }
+          }
+        },
+        {
+          "name": "Paso 2 - Registrar pago total con interés (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"facturaId\": 5,\n    \"medioPago\": \"DEBITO\",\n    \"importePagado\": 365000.00,\n    \"interes\": 15000.00\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/pagos",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos"]
+            }
+          }
+        },
+        {
+          "name": "Paso 3 - Consultar factura pagada y ver link HATEOAS pago (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/facturas/5",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["facturas", "5"]
+            }
+          }
+        },
+        {
+          "name": "Paso 4 - Consultar el pago vía HATEOAS (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/pagos/3",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos", "3"]
+            }
+          }
+        },
+        {
+          "name": "Paso 5 - Segundo pago sobre misma factura es rechazado (409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"facturaId\": 5,\n    \"medioPago\": \"TRANSFERENCIA\",\n    \"importePagado\": 365000.00,\n    \"interes\": 15000.00\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/pagos",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["pagos"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
