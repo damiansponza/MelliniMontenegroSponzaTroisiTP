@@ -24,7 +24,9 @@ import DAOS_TP.entidades.Factura;
 import DAOS_TP.error.ErrorAtributo;
 import DAOS_TP.excepciones.Excepcion;
 import DAOS_TP.presentacion.ciudades.contratos.ContratoRestController;
+import DAOS_TP.presentacion.ciudades.pagos.PagoControlador;
 import DAOS_TP.servicios.FacturaService;
+import DAOS_TP.servicios.PagoService;
 
 /**
  * @author Damian Sponza
@@ -36,6 +38,9 @@ public class FacturaControlador {
 
     @Autowired
     private FacturaService service;
+
+    @Autowired
+    private PagoService pagoService;
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Emite una factura de alquiler")
@@ -125,6 +130,14 @@ public class FacturaControlador {
                 .withRel("contrato");
 
         dto.add(contratoLink);
+
+        pagoService.buscarPorFacturaId(factura.getId()).ifPresent(pago -> {
+            Link pagoLink = WebMvcLinkBuilder
+                    .linkTo(PagoControlador.class)
+                    .slash(pago.getId())
+                    .withRel("pago");
+            dto.add(pagoLink);
+        });
 
         return dto;
     }

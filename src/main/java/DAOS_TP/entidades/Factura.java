@@ -14,6 +14,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
@@ -52,6 +53,9 @@ public class Factura {
 
     @Column(nullable = false)
     private boolean facturacionMensual;
+
+    @OneToOne(mappedBy = "factura", fetch = FetchType.LAZY)
+    private Pago pago;
 
     public enum Estado {
         PENDIENTE,
@@ -141,5 +145,13 @@ public class Factura {
 
     public void setFacturacionMensual(boolean facturacionMensual) {
         this.facturacionMensual = facturacionMensual;
+    }
+
+    public Pago getPago() {
+        return pago;
+    }
+
+    public void setPago(Pago pago) {
+        this.pago = pago;
     }
 }
