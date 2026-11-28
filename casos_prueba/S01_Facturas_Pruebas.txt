@@ -1,0 +1,244 @@
+DAOS 2026 - HOGARYA
+S01 - FACTURAS DE ALQUILER
+Responsable: Damian Sponza
+Base URL: http://localhost:8081
+
+============================================================
+DATOS DE PRUEBA Y ESTADO REAL DE LA BASE
+============================================================
+
+Contrato utilizado: 1005
+- Estado: ACTIVO
+- Fecha de inicio: 2026-12-01
+- Fecha de finalización: 2027-11-30
+- Propiedad: 2 - Calle 50 742, La Plata
+- Importe mensual: ARS 900.000,00
+- Día de vencimiento: 31
+
+Registros de facturación comprobados durante las pruebas:
+- Factura 18: contrato 1005, período 2026-12, importe ARS 900.000,00,
+  facturacionMensual=false, estado ANULADA. Se conserva como antecedente.
+- Factura 19: contrato 1005, período 2026-12, importe ARS 900.000,00,
+  facturacionMensual=true, estado PAGADA.
+- Pago 5: asociado a factura 19, medio TRANSFERENCIA, importe pagado
+  ARS 900.000,00, interés ARS 0,00.
+
+La consulta GET /facturas/19 confirmó el estado PAGADA y el enlace HATEOAS
+"pago" hacia /pagos/5.
+
+============================================================
+PARTE A: CASOS DE PRUEBA INDIVIDUALES S01 (6 CASOS)
+============================================================
+
+[CASO 01] Operación principal exitosa: emitir una factura mensual
+- Datos necesarios: contrato 1005 ACTIVO, período 2027-01. El contrato
+  tiene importe mensual ARS 900.000,00 y día de vencimiento 31.
+- Solicitud: POST /facturas
+- Código HTTP esperado: 201 Created
+- Resultado esperado: factura creada con importe ARS 900.000,00,
+  estado PENDIENTE y facturacionMensual=true. El importe se toma del
+  contrato; por eso NO se envía el campo "importe".
+
+curl --location --request POST 'http://localhost:8081/facturas' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "numeroContrato": 1005,
+    "periodo": "2027-01",
+    "concepto": "Alquiler mensual enero 2027",
+    "fechaEmision": "2026-11-28",
+    "fechaVencimiento": "2027-01-31"
+}'
+
+[CASO 02] Operación principal exitosa: emitir una factura adicional/manual
+- Datos necesarios: contrato 1005 ACTIVO, período 2027-02. Se registra
+  un cargo adicional por ARS 120.000,00.
+- Solicitud: POST /facturas
+- Código HTTP esperado: 201 Created
+- Resultado esperado: factura creada con importe ARS 120.000,00,
+  estado PENDIENTE y facturacionMensual=false. En este caso el importe
+  se informa manualmente.
+
+curl --location --request POST 'http://localhost:8081/facturas' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "numeroContrato": 1005,
+    "periodo": "2027-02",
+    "concepto": "Cargo adicional de mantenimiento",
+    "fechaEmision": "2026-11-28",
+    "fechaVencimiento": "2027-02-28",
+    "importe": 120000.00
+}'
+
+[CASO 03] Consulta por identificador: obtener una factura existente
+- Datos necesarios: factura 19 existente, asociada al contrato 1005.
+- Solicitud: GET /facturas/19
+- Código HTTP esperado: 200 OK
+- Resultado esperado: JSON con id=19, numeroContrato=1005,
+  importe=900000, estado="PAGADA", facturacionMensual=true y enlaces
+  HATEOAS "self", "contrato" y "pago" (el pago asociado es el ID 5).
+
+curl --location --request GET 'http://localhost:8081/facturas/19'
+
+[CASO 04] Listado: consultar las facturas registradas
+- Solicitud: GET /facturas
+- Código HTTP esperado: 200 OK
+- Resultado esperado: lista JSON de facturas registradas. Debe incluir
+  los datos de facturación y sus enlaces HATEOAS. Se puede comprobar
+  especialmente la presencia de las facturas 18 y 19 y sus estados
+  ANULADA y PAGADA, respectivamente.
+
+curl --location --request GET 'http://localhost:8081/facturas'
+
+[CASO 05] Rechazo por conflicto de negocio: factura mensual duplicada
+- Datos necesarios: el contrato 1005 ya tiene una factura mensual no
+  anulada para el período 2026-12: factura 19, actualmente PAGADA.
+- Solicitud: POST /facturas
+- Código HTTP esperado: 409 Conflict
+- Resultado esperado: rechazo por existir una factura mensual no anulada
+  para el mismo contrato y período. No debe crearse otro registro.
+
+curl --location --request POST 'http://localhost:8081/facturas' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "numeroContrato": 1005,
+    "periodo": "2026-12",
+    "concepto": "Intento de duplicar alquiler mensual diciembre 2026",
+    "fechaEmision": "2026-11-28",
+    "fechaVencimiento": "2026-12-31"
+}'
+
+[CASO 06] Cambio de estado: anular una factura pendiente
+- Datos necesarios: ejecutar primero el CASO 01 y tomar el ID devuelto
+  por el POST. La factura nueva debe estar en estado PENDIENTE.
+- Solicitud: PATCH /facturas/{id}/estado
+- Código HTTP esperado: 200 OK
+- Resultado esperado: la factura pasa a estado ANULADA y permanece
+  registrada. No se elimina físicamente.
+
+curl --location --request PATCH 'http://localhost:8081/facturas/ID_DEVUELTO_EN_CASO_01/estado'
+
+Verificación posterior:
+
+curl --location --request GET 'http://localhost:8081/facturas/ID_DEVUELTO_EN_CASO_01'
+
+El estado esperado es "ANULADA".
+
+============================================================
+PRUEBAS COMPLEMENTARIAS DE VALIDACIONES S01
+============================================================
+
+Estas validaciones también forman parte de las reglas de negocio
+implementadas y fueron contempladas durante las pruebas del módulo:
+
+1. Contrato inexistente: intentar emitir una factura con un
+   numeroContrato que no exista. Resultado esperado: 404 Not Found.
+2. Período con formato inválido, por ejemplo "2026-13". Resultado
+   esperado: 400 Bad Request.
+3. Período fuera de la vigencia del contrato. Para el contrato 1005,
+   cuyo inicio es 2026-12-01, intentar facturar 2026-11. Resultado
+   esperado: rechazo de la operación.
+4. Fecha de emisión posterior a la fecha de vencimiento. Resultado
+   esperado: 400 Bad Request.
+5. Factura PAGADA: intentar anularla. Resultado esperado: rechazo por
+   conflicto de negocio; una factura pagada no se puede anular.
+6. Factura mensual anulada: se permite emitir nuevamente la factura
+   para el mismo contrato y período, conservando el registro anterior.
+7. Vencimiento en meses de distinta duración: el día configurado se
+   ajusta al último día del mes cuando corresponde (por ejemplo,
+   vencimiento día 31 en febrero: 28 o 29 según el año).
+
+============================================================
+PARTE B: RECORRIDO INTEGRADOR 1 - FACTURACIÓN Y PAGO (S01 + S02)
+============================================================
+
+Objetivo: emitir una nueva factura mensual para el contrato activo 1005,
+registrar su pago total con interés, consultar la factura pagada, acceder
+al pago mediante el enlace HATEOAS y comprobar que un segundo pago sea
+rechazado.
+
+Para que el recorrido pueda repetirse sin utilizar IDs fijos, se toma el
+ID de factura devuelto por el PASO 1 y se utiliza en los pasos siguientes.
+
+[PASO 1] Emitir una factura mensual para el contrato 1005, período 2027-03
+- Código HTTP esperado: 201 Created
+- Resultado esperado: factura creada con importe ARS 900.000,00,
+  estado PENDIENTE y facturacionMensual=true. El ID lo genera el sistema.
+
+curl --location --request POST 'http://localhost:8081/facturas' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "numeroContrato": 1005,
+    "periodo": "2027-03",
+    "concepto": "Alquiler mensual marzo 2027 - recorrido integrador",
+    "fechaEmision": "2026-11-28",
+    "fechaVencimiento": "2027-03-31"
+}'
+
+[PASO 2] Registrar el pago total incluyendo interés
+- Importe de factura: ARS 900.000,00.
+- Interés: ARS 15.000,00.
+- Total abonado: ARS 915.000,00.
+- Código HTTP esperado: 201 Created.
+- Resultado esperado: se crea el pago y la factura cambia a PAGADA
+  dentro de la misma operación transaccional.
+
+Reemplazar FACTURA_ID_DEVUELTO_EN_PASO_1 por el ID devuelto en el paso 1.
+
+curl --location --request POST 'http://localhost:8081/pagos' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "facturaId": FACTURA_ID_DEVUELTO_EN_PASO_1,
+    "medioPago": "DEBITO",
+    "importePagado": 915000.00,
+    "interes": 15000.00
+}'
+
+[PASO 3] Consultar la factura pagada
+- Código HTTP esperado: 200 OK.
+- Resultado esperado: estado="PAGADA" y enlace HATEOAS "pago"
+  apuntando al recurso creado en el paso 2.
+
+curl --location --request GET 'http://localhost:8081/facturas/FACTURA_ID_DEVUELTO_EN_PASO_1'
+
+[PASO 4] Consultar el pago mediante el enlace HATEOAS
+- Código HTTP esperado: 200 OK.
+- Resultado esperado: datos del pago, enlace "self" y enlace "factura".
+
+Reemplazar PAGO_ID_DEVUELTO_EN_PASO_2 por el ID devuelto por el POST
+realizado en el paso 2.
+
+curl --location --request GET 'http://localhost:8081/pagos/PAGO_ID_DEVUELTO_EN_PASO_2'
+
+[PASO 5] Intentar registrar un segundo pago sobre la misma factura
+- Código HTTP esperado: 409 Conflict.
+- Resultado esperado: el sistema rechaza el segundo pago y conserva un
+  único pago asociado a la factura.
+
+curl --location --request POST 'http://localhost:8081/pagos' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "facturaId": FACTURA_ID_DEVUELTO_EN_PASO_1,
+    "medioPago": "TRANSFERENCIA",
+    "importePagado": 915000.00,
+    "interes": 15000.00
+}'
+
+============================================================
+RESULTADO DE LA PRUEBA INTEGRADORA YA EJECUTADA
+============================================================
+
+También se realizó y verificó un recorrido integrado real con estos datos:
+
+1. Contrato 1005 ACTIVO, importe mensual ARS 900.000,00.
+2. Factura 18 creada inicialmente como factura manual y luego anulada.
+3. Factura 19 emitida correctamente como mensual para el período
+   2026-12, con facturacionMensual=true, importe ARS 900.000,00 y estado
+   inicial PENDIENTE.
+4. Pago 5 registrado para la factura 19 por TRANSFERENCIA, por un total
+   de ARS 900.000,00, sin interés.
+5. GET /facturas/19 confirmó estado PAGADA y enlace HATEOAS
+   "pago" hacia http://localhost:8081/pagos/5.
+
+La prueba anterior demuestra la integración entre S01 Facturas y S02
+Pagos. El recorrido con interés de la PARTE B queda preparado como una
+prueba adicional reproducible
