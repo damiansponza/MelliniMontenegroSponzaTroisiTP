@@ -1,122 +1,271 @@
 PARTE A: CASOS DE PRUEBA INDIVIDUALES S01 (6 CASOS REQUERIDOS)
 
 
-[CASO 01] Operacion principal exitosa: Emitir factura mensual para contrato activo y vigente
-- Datos necesarios: Contrato numeroContrato = 1 (activo y vigente) y periodo = "2027-01" (sin factura mensual activa previa).
+
+
+
+[CASO 01] Operacion principal exitosa: Emitir una factura de alquiler para un contrato activo
+
+- Datos necesarios: Contrato numero 1007 en estado ACTIVO, no eliminado, con vigencia que incluye el periodo 2026-12, importe mensual configurado y dia de vencimiento.
+
 - Codigo HTTP esperado: 201 Created
-- Resultado esperado: Devuelve la factura creada con su id autogenerado en estado PENDIENTE, autocompleta el importe del contrato, calcula el vencimiento, devuelve header Location y enlaces HATEOAS ("self" y "contrato").
+
+- Resultado esperado: Devuelve la factura creada con su id autogenerado, estado inicial correspondiente, datos registrados y enlaces HATEOAS ("self" y "contrato").
+
+
 
 curl --location --request POST 'http://localhost:8081/facturas' \
+
+--header 'Accept: application/json' \
+
 --header 'Content-Type: application/json' \
+
 --data-raw '{
-    "numeroContrato": 1,
-    "periodo": "2027-01"
+
+    "numeroContrato": 1007,
+
+    "periodo": "2026-12",
+
+    "concepto": "Prueba emision factura contrato 1007",
+
+    "fechaEmision": "2026-11-28",
+
+    "fechaVencimiento": "2026-12-10",
+
+    "importe": 850000
+
 }'
+
+
+
 
 
 [CASO 02] Consulta por identificador: Obtener una factura existente por su ID
-- Datos necesarios: Factura ID 4 existente (numeroContrato = 1, periodo = "2026-11", importe = 150000, estado = "PENDIENTE").
+
+- Datos necesarios: Factura ID 11 precargada o emitida en la base de datos.
+
 - Codigo HTTP esperado: 200 OK
-- Resultado esperado: JSON con los datos de la factura ID 4 y enlaces HATEOAS ("self" y "contrato"; y "pago" si ya tuviera pago registrado).
 
-curl --location --request GET 'http://localhost:8081/facturas/4'
+- Resultado esperado: JSON con los datos de la factura consultada y enlaces HATEOAS ("_links.self", "_links.contrato" y "_links.pago" si estuviera pagada).
 
 
-[CASO 03] Listado con filtro: Listar facturas filtrando por numeroContrato y estado
-- Datos necesarios: Facturas asociadas a numeroContrato = 1 con estado = VENCIDA (ej. Factura ID 6 en periodo "2026-02").
+
+curl --location --request GET 'http://localhost:8081/facturas/11' \
+
+--header 'Accept: application/json'
+
+
+
+
+
+[CASO 03] Listado con filtro: Consultar facturas filtrando por contrato y periodo
+
+- Datos necesarios: Facturas existentes asociadas al contrato 1007 en el periodo 2026-12.
+
 - Codigo HTTP esperado: 200 OK
-- Resultado esperado: Lista JSON con las facturas del contrato 1 en estado VENCIDA, cada una con sus enlaces HATEOAS.
 
-curl --location --request GET 'http://localhost:8081/facturas?numeroContrato=1&estado=VENCIDA'
+- Resultado esperado: Lista JSON con las facturas que coinciden con los filtros indicados, reflejando su estado actual y enlaces HATEOAS.
 
 
-[CASO 04] Rechazo por datos invalidos: Intento de emitir factura con formato de periodo incorrecto
-- Datos necesarios: numeroContrato = 1 y periodo = "202611" (formato invalido; se espera AAAA-MM).
+
+curl --location --request GET 'http://localhost:8081/facturas?numeroContrato=1007&periodo=2026-12' \
+
+--header 'Accept: application/json'
+
+
+
+
+
+[CASO 04] Rechazo por datos invalidos: Intento de emitir factura con periodo o importe invalido
+
+- Datos necesarios: Periodo con formato invalido ("2026/12") e importe negativo (-100).
+
 - Codigo HTTP esperado: 400 Bad Request
-- Resultado esperado: Respuesta de error de validacion indicando el campo/formato incorrecto; no se persiste ninguna factura en la base de datos.
+
+- Resultado esperado: JSON de error indicando datos invalidos o fuera de rango; no se persiste ninguna factura en la base de datos.
+
+
 
 curl --location --request POST 'http://localhost:8081/facturas' \
+
+--header 'Accept: application/json' \
+
 --header 'Content-Type: application/json' \
+
 --data-raw '{
-    "numeroContrato": 1,
-    "periodo": "202611"
+
+    "numeroContrato": 1007,
+
+    "periodo": "2026/12",
+
+    "importe": -100
+
 }'
 
 
-[CASO 05] Rechazo por recurso inexistente: Consultar una factura con ID inexistente
-- Datos necesarios: id = 999999 (no existe en la tabla facturas).
+
+
+
+[CASO 05] Rechazo por recurso inexistente: Intento de consultar una factura con ID inexistente
+
+- Datos necesarios: ID de factura 999999 inexistente en la base de datos.
+
 - Codigo HTTP esperado: 404 Not Found
-- Resultado esperado: Respuesta de error indicando que la factura solicitada no existe.
 
-curl --location --request GET 'http://localhost:8081/facturas/999999'
+- Resultado esperado: JSON de error informando que la factura solicitada no existe.
 
 
-[CASO 06] Rechazo por conflicto de negocio: Intento de emitir segunda factura mensual para mismo contrato y periodo
-- Datos necesarios: Contrato numeroContrato = 1 y periodo = "2026-11", donde ya existe una factura mensual no anulada (Factura ID 4 en estado PENDIENTE).
+
+curl --location --request GET 'http://localhost:8081/facturas/999999' \
+
+--header 'Accept: application/json'
+
+
+
+
+
+[CASO 06] Rechazo por conflicto de negocio: Intento de emitir una segunda factura mensual para el mismo contrato y periodo
+
+- Datos necesarios: Contrato 1 activo con una factura de facturacion mensual no anulada ya emitida para el periodo 2026-12.
+
 - Codigo HTTP esperado: 409 Conflict
-- Resultado esperado: Rechazo por conflicto de regla de negocio (no puede existir mas de una factura mensual no anulada para el mismo contrato y periodo); no se crea registro duplicado.
+
+- Resultado esperado: Rechazo por conflicto con las reglas de negocio; no se guarda factura duplicada ni registro parcial.
+
+
 
 curl --location --request POST 'http://localhost:8081/facturas' \
+
+--header 'Accept: application/json' \
+
 --header 'Content-Type: application/json' \
+
 --data-raw '{
+
     "numeroContrato": 1,
-    "periodo": "2026-11"
+
+    "periodo": "2026-12"
+
 }'
+
+
+
+
 
 
 
 PARTE B: RECORRIDO INTEGRADOR 1 - FACTURACION Y PAGO (S01 + S02)
 
-Objetivo: Emitir una factura, registrar su pago, consultar la factura pagada,
-acceder al pago mediante su enlace HATEOAS y comprobar que un segundo pago sea
-rechazado sin dejar registros parciales.
 
-[PASO 1] Emitir nueva factura mensual para el contrato activo 1 (periodo 2027-02)
+
+Objetivo: Emitir una factura, registrar su pago total, consultar la factura
+
+pagada, acceder al pago mediante su enlace HATEOAS y comprobar que un segundo
+
+pago sea rechazado sin dejar registros parciales.
+
+
+
+[PASO 1] Emitir nueva factura para el contrato activo 1 (periodo 2026-12)
+
 - Codigo HTTP esperado: 201 Created
-- Resultado esperado: Crea la factura en estado PENDIENTE con su id autogenerado, importe del contrato y enlaces HATEOAS "self" y "contrato" (sin enlace "pago" aun).
+
+- Resultado esperado: Crea la factura en estado PENDIENTE con enlaces HATEOAS "self" y "contrato".
+
+
 
 curl --location --request POST 'http://localhost:8081/facturas' \
+
+--header 'Accept: application/json' \
+
 --header 'Content-Type: application/json' \
+
 --data-raw '{
+
     "numeroContrato": 1,
-    "periodo": "2027-02",
-    "concepto": "Alquiler mensual Febrero 2027"
+
+    "periodo": "2026-12",
+
+    "concepto": "Alquiler mensual contrato 1 - diciembre 2026",
+
+    "fechaEmision": "2026-11-28",
+
+    "fechaVencimiento": "2026-12-30",
+
+    "importe": 150000.00
+
 }'
 
-[PASO 2] Registrar el pago total de la factura emitida (reemplazar <ID_FACTURA> e <IMPORTE_TOTAL> por los del Paso 1)
+
+
+[PASO 2] Registrar el pago total de la factura emitida (ajustar facturaId al ID devuelto en el Paso 1)
+
 - Codigo HTTP esperado: 201 Created
+
 - Resultado esperado: Crea el pago y actualiza en la misma transaccion la factura a estado PAGADA.
 
+
+
 curl --location --request POST 'http://localhost:8081/pagos' \
+
+--header 'Accept: application/json' \
+
 --header 'Content-Type: application/json' \
+
 --data-raw '{
-    "facturaId": <ID_FACTURA>,
+
+    "facturaId": 12,
+
+    "fechaPago": "2026-11-28",
+
     "medioPago": "TRANSFERENCIA",
-    "importePagado": <IMPORTE_TOTAL>,
+
+    "importePagado": 150000.00,
+
     "interes": 0.00
+
 }'
 
-[PASO 3] Consultar la factura pagada y verificar estado PAGADA + enlace HATEOAS "pago"
+
+
+[PASO 3] Consultar la factura pagada y verificar estado PAGADA y enlace HATEOAS "pago"
+
 - Codigo HTTP esperado: 200 OK
-- Resultado esperado: Estado "PAGADA" e inclusion del enlace HATEOAS "pago" apuntando al recurso del pago creado.
 
-curl --location --request GET 'http://localhost:8081/facturas/<ID_FACTURA>'
+- Resultado esperado: Factura en estado PAGADA con enlace HATEOAS "pago" hacia el recurso del pago registrado.
 
-[PASO 4] Acceder al pago siguiendo el enlace HATEOAS devuelto en la factura
-- Codigo HTTP esperado: 200 OK
-- Resultado esperado: Datos completos del pago registrado con enlaces HATEOAS "self" y "factura".
 
-curl --location --request GET 'http://localhost:8081/pagos/<ID_PAGO>'
 
-[PASO 5] Intentar registrar un segundo pago sobre la misma factura
+curl --location --request GET 'http://localhost:8081/facturas/12' \
+
+--header 'Accept: application/json'
+
+
+
+[PASO 4] Intentar registrar un segundo pago sobre la misma factura
+
 - Codigo HTTP esperado: 409 Conflict
+
 - Resultado esperado: Rechazo por conflicto de negocio; se mantiene un unico pago asociado a la factura.
 
+
+
 curl --location --request POST 'http://localhost:8081/pagos' \
+
+--header 'Accept: application/json' \
+
 --header 'Content-Type: application/json' \
+
 --data-raw '{
-    "facturaId": <ID_FACTURA>,
+
+    "facturaId": 12,
+
+    "fechaPago": "2026-11-28",
+
     "medioPago": "TRANSFERENCIA",
-    "importePagado": <IMPORTE_TOTAL>,
+
+    "importePagado": 150000.00,
+
     "interes": 0.00
+
 }'
