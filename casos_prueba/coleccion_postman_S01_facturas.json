@@ -1,0 +1,128 @@
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Total abonado: ARS 900000 de factura + ARS 15000 de interés."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.test('Pago asociado a la factura integradora', function () {",
+                  "  pm.expect(Number(data.facturaId)).to.eql(Number(pm.collectionVariables.get('facturaIntegradorId')));",
+                  "  pm.expect(Number(data.importePagado)).to.eql(915000);",
+                  "  pm.expect(Number(data.interes)).to.eql(15000);",
+                  "});",
+                  "pm.collectionVariables.set('pagoIntegradorId', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 3 - Consultar factura pagada y verificar enlace HATEOAS pago (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/facturas/{{facturaIntegradorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "facturas",
+                "{{facturaIntegradorId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.test('La factura figura PAGADA y contiene enlace pago', function () {",
+                  "  pm.expect(data.estado).to.eql('PAGADA');",
+                  "  pm.expect(data._links).to.have.property('pago');",
+                  "  pm.expect(data._links.pago.href).to.include('/pagos/');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 4 - Consultar pago por su ID (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/pagos/{{pagoIntegradorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pagoIntegradorId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.test('El pago corresponde a la factura integradora', function () {",
+                  "  pm.expect(Number(data.id)).to.eql(Number(pm.collectionVariables.get('pagoIntegradorId')));",
+                  "  pm.expect(Number(data.facturaId)).to.eql(Number(pm.collectionVariables.get('facturaIntegradorId')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 5 - Rechazar segundo pago de la misma factura (409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pagos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"facturaId\": {{facturaIntegradorId}},\n  \"medioPago\": \"TRANSFERENCIA\",\n  \"importePagado\": 915000.0,\n  \"interes\": 15000.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Se intenta pagar por segunda vez una factura que ya tiene un pago registrado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
