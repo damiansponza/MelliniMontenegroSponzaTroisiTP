@@ -1,4 +1,3 @@
-
 package DAOS_TP.accesoDatos;
 
 import DAOS_TP.entidades.Contrato;
@@ -14,6 +13,10 @@ public interface IContratoRepo extends JpaRepository<Contrato, Long> {
             Long dniPropietario);
 
     boolean existsByPropiedad_IdAndEstado(
+            Long idPropiedad,
+            Contrato.Estado estado);
+
+    boolean existsByPropiedad_IdAndEstadoAndEliminadoFalse(
             Long idPropiedad,
             Contrato.Estado estado);
 }

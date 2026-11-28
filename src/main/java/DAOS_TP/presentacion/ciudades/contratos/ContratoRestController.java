@@ -1,3 +1,4 @@
+
 package DAOS_TP.presentacion.ciudades.contratos;
 
 import java.net.URI;
@@ -20,8 +21,12 @@ import DAOS_TP.entidades.Contrato;
 import DAOS_TP.error.ErrorAtributo;
 import DAOS_TP.excepciones.Excepcion;
 import DAOS_TP.servicios.ContratoService;
-import DAOS_TP.presentacion.ciudades.personas.PersonaRestController; // Ajustado al paquete correcto
+import DAOS_TP.presentacion.ciudades.personas.PersonaRestController;
+import DAOS_TP.presentacion.ciudades.propiedades.PropiedadControlador;
 
+/**
+ * @author Damian Sponza
+ */
 @RestController
 @RequestMapping(value = "/contratos", produces = "application/json")
 @Tag(name = "Contratos", description = "Operaciones CRUD sobre contratos")
@@ -33,6 +38,7 @@ public class ContratoRestController {
     @GetMapping
     @Operation(summary = "Obtiene todos los registros de contratos")
     public ResponseEntity<List<ContratoResponseDTO>> getContratos() {
+
         List<ContratoResponseDTO> dtos = new ArrayList<>();
 
         for (Contrato pojo : service.getAll()) {
@@ -63,7 +69,8 @@ public class ContratoRestController {
             BindingResult result) throws Excepcion {
 
         if (result.hasErrors()) {
-            return ResponseEntity.badRequest().body(formatearErrores(result));
+            return ResponseEntity.badRequest()
+                    .body(formatearErrores(result));
         }
 
         Long id = service.insert(dto);
@@ -84,10 +91,22 @@ public class ContratoRestController {
             @PathVariable("numero") Long numero) throws Excepcion {
 
         if (result.hasErrors()) {
-            return ResponseEntity.badRequest().body(formatearErrores(result));
+            return ResponseEntity.badRequest()
+                    .body(formatearErrores(result));
         }
 
-        return ResponseEntity.ok(buildResponseBody(service.update(dto, numero)));
+        return ResponseEntity.ok(
+                buildResponseBody(service.update(dto, numero)));
+    }
+
+    @PatchMapping("/{numero}/activar")
+    @Operation(summary = "Activa un contrato de alquiler")
+    public ResponseEntity<ContratoResponseDTO> activar(
+            @PathVariable("numero") Long numero) throws Excepcion {
+
+        Contrato contrato = service.activar(numero);
+
+        return ResponseEntity.ok(buildResponseBody(contrato));
     }
 
     @DeleteMapping("/{numero}")
@@ -96,6 +115,7 @@ public class ContratoRestController {
             @PathVariable("numero") Long numero) throws Excepcion {
 
         service.delete(numero);
+
         return ResponseEntity.noContent().build();
     }
 
@@ -107,13 +127,23 @@ public class ContratoRestController {
                 .slash(pojo.getNumero())
                 .withSelfRel());
 
-        dto.add(WebMvcLinkBuilder.linkTo(PersonaRestController.class)
-                .slash(pojo.getInquilino().getDni())
-                .withRel("inquilino"));
+        if (pojo.getInquilino() != null) {
+            dto.add(WebMvcLinkBuilder.linkTo(PersonaRestController.class)
+                    .slash(pojo.getInquilino().getDni())
+                    .withRel("inquilino"));
+        }
 
-        dto.add(WebMvcLinkBuilder.linkTo(PersonaRestController.class)
-                .slash(pojo.getPropietario().getDni())
-                .withRel("propietario"));
+        if (pojo.getPropietario() != null) {
+            dto.add(WebMvcLinkBuilder.linkTo(PersonaRestController.class)
+                    .slash(pojo.getPropietario().getDni())
+                    .withRel("propietario"));
+        }
+
+        if (pojo.getPropiedad() != null) {
+            dto.add(WebMvcLinkBuilder.linkTo(PropiedadControlador.class)
+                    .slash(pojo.getPropiedad().getId())
+                    .withRel("propiedad"));
+        }
 
         return dto;
     }
