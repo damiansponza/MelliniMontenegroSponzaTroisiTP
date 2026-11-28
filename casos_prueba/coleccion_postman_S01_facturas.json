@@ -1,4 +1,99 @@
-"url": {
+{
+  "info": {
+    "name": "DAOS 2026 - HogarYA - S01 Facturas y Recorrido Integrador 1",
+    "description": "Casos de prueba individuales de S01 Facturas (Damian Sponza) y recorrido integrado S01 Facturación + S02 Pagos. Incluye variables para reutilizar los IDs autogenerados.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "facturaMensualId",
+      "value": ""
+    },
+    {
+      "key": "facturaAdicionalId",
+      "value": ""
+    },
+    {
+      "key": "facturaIntegradorId",
+      "value": ""
+    },
+    {
+      "key": "pagoIntegradorId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "S01 - Casos Individuales Facturas",
+      "item": [
+        {
+          "name": "01 - Emitir factura mensual para contrato 1005 (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/facturas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "facturas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroContrato\": 1005,\n  \"periodo\": \"2027-01\",\n  \"concepto\": \"Alquiler mensual enero 2027\",\n  \"fechaEmision\": \"2026-11-28\",\n  \"fechaVencimiento\": \"2027-01-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El importe se copia desde Contrato.importeMensual, por eso no se envía el campo importe. Ejecutar antes del caso 06."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.test('Factura mensual pendiente por ARS 900000', function () {",
+                  "  pm.expect(data.numeroContrato).to.eql(1005);",
+                  "  pm.expect(data.periodo).to.eql('2027-01');",
+                  "  pm.expect(Number(data.importe)).to.eql(900000);",
+                  "  pm.expect(data.estado).to.eql('PENDIENTE');",
+                  "  pm.expect(data.facturacionMensual).to.eql(true);",
+                  "});",
+                  "pm.collectionVariables.set('facturaMensualId', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Emitir factura adicional/manual (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/facturas",
+              "host": [            "url": {
               "raw": "{{baseUrl}}/facturas/{{facturaIntegradorId}}",
               "host": [
                 "{{baseUrl}}"
