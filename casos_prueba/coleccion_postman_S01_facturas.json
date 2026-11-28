@@ -1,64 +1,13 @@
-            {
-  "info": {
-    "name": "DAOS 2026 - HogarYA - S01 Facturas y Recorrido Integrador 1",
-    "description": "Casos de prueba individuales de S01 Facturas (Damian Sponza) y recorrido integrado S01 Facturación + S02 Pagos. Incluye variables para reutilizar los IDs autogenerados.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8081"
-    },
-    {
-      "key": "facturaMensualId",
-      "value": ""
-    },
-    {
-      "key": "facturaAdicionalId",
-      "value": ""
-    },
-    {
-      "key": "facturaIntegradorId",
-      "value": ""
-    },
-    {
-      "key": "pagoIntegradorId",
-      "value": ""
-    }
-  ],
-  "item": [
-    {
-      "name": "S01 - Casos Individuales Facturas",
-      "item": [
-        {
-          "name": "01 - Emitir factura mensual para contrato 1005 (201 Created)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/facturas",
+"url": {
+              "raw": "{{baseUrl}}/facturas/{{facturaIntegradorId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "facturas"
+                "facturas",
+                "{{facturaIntegradorId}}"
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"numeroContrato\": 1005,\n  \"periodo\": \"2027-01\",\n  \"concepto\": \"Alquiler mensual enero 2027\",\n  \"fechaEmision\": \"2026-11-28\",\n  \"fechaVencimiento\": \"2027-01-31\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "El importe se copia desde Contrato.importeMensual, por eso no se envía el campo importe. Ejecutar antes del caso 06."
+            }
           },
           "event": [
             {
@@ -66,23 +15,53 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
                   "const data = pm.response.json();",
-                  "pm.test('Factura mensual pendiente por ARS 900000', function () {",
-                  "  pm.expect(data.numeroContrato).to.eql(1005);",
-                  "  pm.expect(data.periodo).to.eql('2027-01');",
-                  "  pm.expect(Number(data.importe)).to.eql(900000);",
-                  "  pm.expect(data.estado).to.eql('PENDIENTE');",
-                  "  pm.expect(data.facturacionMensual).to.eql(true);",
-                  "});",
-                  "pm.collectionVariables.set('facturaMensualId', data.id);"
+                  "pm.test('La factura figura PAGADA y contiene enlace pago', function () {",
+                  "  pm.expect(data.estado).to.eql('PAGADA');",
+                  "  pm.expect(data._links).to.have.property('pago');",
+                  "  pm.expect(data._links.pago.href).to.include('/pagos/');",
+                  "});"
                 ]
               }
             }
           ]
         },
         {
-          "name": "02 - Emitir factura adicional/manual (201 Created)",
+          "name": "Paso 4 - Consultar pago por su ID (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/pagos/{{pagoIntegradorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pagoIntegradorId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.test('El pago corresponde a la factura integradora', function () {",
+                  "  pm.expect(Number(data.id)).to.eql(Number(pm.collectionVariables.get('pagoIntegradorId')));",
+                  "  pm.expect(Number(data.facturaId)).to.eql(Number(pm.collectionVariables.get('facturaIntegradorId')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 5 - Rechazar segundo pago de la misma factura (409 Conflict)",
           "request": {
             "method": "POST",
             "header": [
@@ -92,5 +71,43 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/facturas",
+              "raw": "{{baseUrl}}/pagos",
               "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"facturaId\": {{facturaIntegradorId}},\n  \"medioPago\": \"TRANSFERENCIA\",\n  \"importePagado\": 915000.0,\n  \"interes\": 15000.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Se intenta pagar por segunda vez una factura que ya tiene un pago registrado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 Conflict', function () { pm.response.to.have.status(409); });",
+                  "const data = pm.response.json();",
+                  "pm.test('El rechazo corresponde a la factura ya pagada', function () {",
+                  "  pm.expect(data.atributo).to.eql('facturaId');",
+                  "  pm.expect(data.error).to.eql('La factura ya se encuentra pagada y no admite más de un pago.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
