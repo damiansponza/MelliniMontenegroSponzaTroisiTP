@@ -1,0 +1,207 @@
+{
+  "info": {
+    "name": "Inmobiliariaya - S03 Incidentes",
+    "description": "Casos de prueba reproducibles para el servicio S03 (Gestion de Incidentes de Mantenimiento).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Registrar incidente exitoso (201 Created)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"numeroContrato\": 1001,\n  \"titulo\": \"Perdida en caneria de cocina\",\n  \"descripcion\": \"Perdida de agua debajo de la bacha de la cocina\",\n  \"categoria\": \"PLOMERIA\",\n  \"prioridad\": \"ALTA\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8081/incidentes",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "incidentes"
+          ]
+        }
+      }
+    },
+    {
+      "name": "02 - Consultar incidente por ID (200 OK)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8081/incidentes/1",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "incidentes",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "03 - Listar y filtrar incidentes (200 OK)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8081/incidentes?categoria=PLOMERIA&estado=ABIERTO",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "incidentes"
+          ],
+          "query": [
+            {
+              "key": "categoria",
+              "value": "PLOMERIA"
+            },
+            {
+              "key": "estado",
+              "value": "ABIERTO"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "04 - Rechazo por datos invalidos (400 Bad Request)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"numeroContrato\": 1001,\n  \"titulo\": \"\",\n  \"descripcion\": \"\",\n  \"prioridad\": \"ALTA\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8081/incidentes",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "incidentes"
+          ]
+        }
+      }
+    },
+    {
+      "name": "05 - Rechazo por recurso inexistente (404 Not Found)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8081/incidentes/999",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "incidentes",
+            "999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "06 - Rechazo por conflicto de negocio RESUELTO directo (409 Conflict)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"estado\": \"RESUELTO\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8081/incidentes/1/estado",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "incidentes",
+            "1",
+            "estado"
+          ]
+        }
+      }
+    },
+    {
+      "name": "07 - Cambiar estado a EN_PROCESO (200 OK)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"estado\": \"EN_PROCESO\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:8081/incidentes/1/estado",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "incidentes",
+            "1",
+            "estado"
+          ]
+        }
+      }
+    },
+    {
+      "name": "08 - Consultar historial cronologico de estados (200 OK)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8081/incidentes/1/historial",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8081",
+          "path": [
+            "incidentes",
+            "1",
+            "historial"
+          ]
+        }
+      }
+    }
+  ]
+}
