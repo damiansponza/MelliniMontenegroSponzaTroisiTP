@@ -31,7 +31,6 @@
       "name": "S01 - Casos Individuales Facturas",
       "item": [
         {
-          "name": "01 - Emitir factura mensual para contrato 1005 (201 Created)",
           "request": {
             "method": "POST",
             "header": [
@@ -69,7 +68,7 @@
                   "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
                   "const data = pm.response.json();",
                   "pm.test('Factura mensual pendiente por ARS 900000', function () {",
-                  "  pm.expect(data.numeroContrato).to.eql(1005);",
+                  "  pm.expect(Number(data.numeroContrato)).to.eql(1005);",
                   "  pm.expect(data.periodo).to.eql('2027-01');",
                   "  pm.expect(Number(data.importe)).to.eql(900000);",
                   "  pm.expect(data.estado).to.eql('PENDIENTE');",
@@ -79,10 +78,10 @@
                 ]
               }
             }
-          ]
+          ],
+          "name": "01 - Emitir factura mensual para contrato 1005 (201 Created)"
         },
         {
-          "name": "02 - Emitir factura adicional/manual (201 Created)",
           "request": {
             "method": "POST",
             "header": [
@@ -93,7 +92,301 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/facturas",
-              "host": [            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "facturas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroContrato\": 1005,\n  \"periodo\": \"2027-02\",\n  \"concepto\": \"Cargo adicional de mantenimiento\",\n  \"fechaEmision\": \"2026-11-28\",\n  \"fechaVencimiento\": \"2027-02-28\",\n  \"importe\": 120000.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Emite una factura manual/adicional con importe informado explícitamente (facturacionMensual=false)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.test('Factura adicional pendiente por ARS 120000', function () {",
+                  "  pm.expect(Number(data.numeroContrato)).to.eql(1005);",
+                  "  pm.expect(data.periodo).to.eql('2027-02');",
+                  "  pm.expect(Number(data.importe)).to.eql(120000);",
+                  "  pm.expect(data.estado).to.eql('PENDIENTE');",
+                  "  pm.expect(data.facturacionMensual).to.eql(false);",
+                  "});",
+                  "pm.collectionVariables.set('facturaAdicionalId', data.id);"
+                ]
+              }
+            }
+          ],
+          "name": "02 - Emitir factura adicional/manual (201 Created)"
+        },
+        {
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/facturas/19",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "facturas",
+                "19"
+              ]
+            },
+            "description": "Consulta la factura 19 verificando estado PAGADA y enlace HATEOAS hacia el pago 5."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.test('Factura 19 pagada con enlace a pago 5', function () {",
+                  "  pm.expect(Number(data.id)).to.eql(19);",
+                  "  pm.expect(Number(data.numeroContrato)).to.eql(1005);",
+                  "  pm.expect(Number(data.importe)).to.eql(900000);",
+                  "  pm.expect(data.estado).to.eql('PAGADA');",
+                  "  pm.expect(data.facturacionMensual).to.eql(true);",
+                  "  pm.expect(data._links).to.have.property('pago');",
+                  "  pm.expect(data._links.pago.href).to.include('/pagos/5');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "name": "03 - Consultar factura 19 por ID (200 OK)"
+        },
+        {
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/facturas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "facturas"
+              ]
+            },
+            "description": "Lista las facturas registradas y verifica la respuesta."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.test('La respuesta contiene una lista de facturas', function () {",
+                  "  pm.expect(Array.isArray(data) || (data && Array.isArray(data._embedded))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "name": "04 - Listar facturas registradas (200 OK)"
+        },
+        {
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/facturas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "facturas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroContrato\": 1005,\n  \"periodo\": \"2026-12\",\n  \"concepto\": \"Intento de duplicar alquiler mensual diciembre 2026\",\n  \"fechaEmision\": \"2026-11-28\",\n  \"fechaVencimiento\": \"2026-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El contrato 1005 ya posee una factura mensual no anulada para 2026-12 (factura 19 PAGADA)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 Conflict', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "name": "05 - Rechazar factura mensual duplicada para 2026-12 (409 Conflict)"
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/facturas/{{facturaMensualId}}/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "facturas",
+                "{{facturaMensualId}}",
+                "estado"
+              ]
+            },
+            "description": "Cambia el estado de la factura pendiente creada en el Caso 01 a ANULADA sin eliminarla."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const data = pm.response.json();",
+                  "pm.test('La factura pasa a estado ANULADA', function () { pm.expect(data.estado).to.eql('ANULADA'); });"
+                ]
+              }
+            }
+          ],
+          "name": "06 - Anular factura mensual pendiente creada en Caso 01 (200 OK)"
+        }
+      ]
+    },
+    {
+      "name": "Parte B - Recorrido Integrador 1 (S01 + S02)",
+      "item": [
+        {
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/facturas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "facturas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroContrato\": 1005,\n  \"periodo\": \"2027-03\",\n  \"concepto\": \"Alquiler mensual marzo 2027 - recorrido integrador\",\n  \"fechaEmision\": \"2026-11-28\",\n  \"fechaVencimiento\": \"2027-03-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Emite una factura mensual para el período 2027-03 y guarda su ID en facturaIntegradorId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.test('Factura mensual creada en PENDIENTE por ARS 900000', function () {",
+                  "  pm.expect(Number(data.numeroContrato)).to.eql(1005);",
+                  "  pm.expect(data.periodo).to.eql('2027-03');",
+                  "  pm.expect(Number(data.importe)).to.eql(900000);",
+                  "  pm.expect(data.estado).to.eql('PENDIENTE');",
+                  "  pm.expect(data.facturacionMensual).to.eql(true);",
+                  "});",
+                  "pm.collectionVariables.set('facturaIntegradorId', data.id);"
+                ]
+              }
+            }
+          ],
+          "name": "Paso 1 - Emitir factura mensual para contrato 1005 período 2027-03 (201 Created)"
+        },
+        {
+          "name": "Paso 2 - Registrar pago total con interés (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pagos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"facturaId\": {{facturaIntegradorId}},\n  \"medioPago\": \"DEBITO\",\n  \"importePagado\": 915000.00,\n  \"interes\": 15000.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Registra el pago total incluyendo ARS 15.000 de interés y guarda el ID del pago en pagoIntegradorId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.test('Pago por ARS 915000 asociado a la factura integradora', function () {",
+                  "  pm.expect(Number(data.facturaId)).to.eql(Number(pm.collectionVariables.get('facturaIntegradorId')));",
+                  "  pm.expect(Number(data.importePagado)).to.eql(915000);",
+                  "  pm.expect(Number(data.interes)).to.eql(15000);",
+                  "});",
+                  "pm.collectionVariables.set('pagoIntegradorId', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
               "raw": "{{baseUrl}}/facturas/{{facturaIntegradorId}}",
               "host": [
                 "{{baseUrl}}"
@@ -102,7 +395,8 @@
                 "facturas",
                 "{{facturaIntegradorId}}"
               ]
-            }
+            },
+            "description": "Verifica que la factura pase a PAGADA y exponga el enlace HATEOAS hacia el pago."
           },
           "event": [
             {
@@ -120,10 +414,10 @@
                 ]
               }
             }
-          ]
+          ],
+          "name": "Paso 3 - Consultar factura pagada (200 OK)"
         },
         {
-          "name": "Paso 4 - Consultar pago por su ID (200 OK)",
           "request": {
             "method": "GET",
             "header": [],
@@ -136,7 +430,8 @@
                 "pagos",
                 "{{pagoIntegradorId}}"
               ]
-            }
+            },
+            "description": "Consulta el recurso de pago creado en el Paso 2."
           },
           "event": [
             {
@@ -153,7 +448,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "name": "Paso 4 - Consultar pago por su ID (200 OK)"
         },
         {
           "name": "Paso 5 - Rechazar segundo pago de la misma factura (409 Conflict)",
@@ -176,7 +472,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"facturaId\": {{facturaIntegradorId}},\n  \"medioPago\": \"TRANSFERENCIA\",\n  \"importePagado\": 915000.0,\n  \"interes\": 15000.0\n}",
+              "raw": "{\n  \"facturaId\": {{facturaIntegradorId}},\n  \"medioPago\": \"TRANSFERENCIA\",\n  \"importePagado\": 915000.00,\n  \"interes\": 15000.00\n}",
               "options": {
                 "raw": {
                   "language": "json"
