@@ -16,7 +16,6 @@ SET @cargar_datos_iniciales = NOT (
     OR EXISTS (SELECT 1 FROM facturas)
     OR EXISTS (SELECT 1 FROM pagos)
     OR EXISTS (SELECT 1 FROM incidentes)
-    OR EXISTS (SELECT 1 FROM producto)
 );
 
 -- 1. Provincias y Ciudades
