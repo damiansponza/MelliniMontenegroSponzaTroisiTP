@@ -1,0 +1,85 @@
+================================================================================
+CASOS DE PRUEBA REPRODUCIBLES - MODULO S03: GESTION DE INCIDENTES
+Proyecto: Inmobiliariaya (DAOS_TP)
+Base URL: http://localhost:8081
+Precondicion: Contrato N° 1001 activo y vigente en la base de datos.
+================================================================================
+
+--------------------------------------------------------------------------------
+CASO 1: Operacion principal exitosa - Registrar un nuevo incidente
+Metodo y Ruta: POST /incidentes
+Resultado esperado: 201 Created + Header Location + Cuerpo con estado ABIERTO y links HATEOAS
+--------------------------------------------------------------------------------
+curl --location --request POST 'http://localhost:8081/incidentes' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "numeroContrato": 1001,
+  "titulo": "Perdida en caneria de cocina",
+  "descripcion": "Perdida de agua debajo de la bacha de la cocina",
+  "categoria": "PLOMERIA",
+  "prioridad": "ALTA"
+}'
+
+--------------------------------------------------------------------------------
+CASO 2: Consulta por identificador - Obtener detalle de incidente existente
+Metodo y Ruta: GET /incidentes/1
+Resultado esperado: 200 OK + Datos del incidente y enlaces self, contrato, historial e informes
+--------------------------------------------------------------------------------
+curl --location --request GET 'http://localhost:8081/incidentes/1'
+
+--------------------------------------------------------------------------------
+CASO 3: Listado con filtros - Buscar incidentes por categoria y estado
+Metodo y Ruta: GET /incidentes?categoria=PLOMERIA&estado=ABIERTO
+Resultado esperado: 200 OK + Lista de incidentes que cumplen los criterios de filtrado
+--------------------------------------------------------------------------------
+curl --location --request GET 'http://localhost:8081/incidentes?categoria=PLOMERIA&estado=ABIERTO'
+
+--------------------------------------------------------------------------------
+CASO 4: Rechazo por datos invalidos - Registrar incidente con campos obligatorios vacios
+Metodo y Ruta: POST /incidentes
+Resultado esperado: 400 Bad Request + Detalle de errores de validacion por atributo
+--------------------------------------------------------------------------------
+curl --location --request POST 'http://localhost:8081/incidentes' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "numeroContrato": 1001,
+  "titulo": "",
+  "descripcion": "",
+  "prioridad": "ALTA"
+}'
+
+--------------------------------------------------------------------------------
+CASO 5: Rechazo por recurso inexistente - Consultar incidente con ID inexistente
+Metodo y Ruta: GET /incidentes/999
+Resultado esperado: 404 Not Found + Mensaje de error indicando que el incidente no existe
+--------------------------------------------------------------------------------
+curl --location --request GET 'http://localhost:8081/incidentes/999'
+
+--------------------------------------------------------------------------------
+CASO 6: Rechazo por conflicto de negocio - Intentar resolver incidente directamente desde S03
+Metodo y Ruta: PATCH /incidentes/1/estado
+Resultado esperado: 409 Conflict + Mensaje indicando que RESUELTO es exclusivo de S04 (POST /informes-resolucion)
+--------------------------------------------------------------------------------
+curl --location --request PATCH 'http://localhost:8081/incidentes/1/estado' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "estado": "RESUELTO"
+}'
+
+--------------------------------------------------------------------------------
+CASO 7 (Flujo complementario): Transicion valida de estado (ABIERTO -> EN_PROCESO)
+Metodo y Ruta: PATCH /incidentes/1/estado
+Resultado esperado: 200 OK + Incidente actualizado a EN_PROCESO
+--------------------------------------------------------------------------------
+curl --location --request PATCH 'http://localhost:8081/incidentes/1/estado' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+  "estado": "EN_PROCESO"
+}'
+
+--------------------------------------------------------------------------------
+CASO 8 (Flujo complementario): Consulta del historial cronologico de estados
+Metodo y Ruta: GET /incidentes/1/historial
+Resultado esperado: 200 OK + Coleccion ordenada cronologicamente (null -> ABIERTO, ABIERTO -> EN_PROCESO)
+--------------------------------------------------------------------------------
+curl --location --request GET 'http://localhost:8081/incidentes/1/historial'
