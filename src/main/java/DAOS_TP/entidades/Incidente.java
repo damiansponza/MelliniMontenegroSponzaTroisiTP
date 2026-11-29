@@ -140,6 +140,16 @@ public class Incidente {
         this.estado = estado;
     }
 
+    public void registrarTransicion(Estado estadoNuevo, LocalDateTime fechaHora) {
+        HistorialEstadoIncidente transicion = new HistorialEstadoIncidente();
+        transicion.setIncidente(this);
+        transicion.setEstadoAnterior(estado);
+        transicion.setEstadoNuevo(estadoNuevo);
+        transicion.setFechaHora(fechaHora);
+        historial.add(transicion);
+        estado = estadoNuevo;
+    }
+
     public List<HistorialEstadoIncidente> getHistorial() {
         return historial;
     }

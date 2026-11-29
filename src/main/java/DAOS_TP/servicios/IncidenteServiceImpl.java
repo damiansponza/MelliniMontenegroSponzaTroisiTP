@@ -94,12 +94,7 @@ public class IncidenteServiceImpl implements IncidenteService {
     @Override
     @Transactional(readOnly = true)
     public Incidente getById(Long id) throws Excepcion {
-        return incidenteRepo.findById(id)
-                .orElseThrow(() -> new Excepcion(
-                        "id",
-                        "No existe un incidente con el identificador " + id,
-                        404
-                ));
+        return incidenteRepo.findById(id).orElseThrow(() -> incidenteNoEncontrado(id));
     }
 
     @Override
@@ -117,7 +112,8 @@ public class IncidenteServiceImpl implements IncidenteService {
     @Transactional(rollbackFor = Exception.class)
     public Incidente cambiarEstado(Long id, Incidente.Estado nuevoEstado) throws Excepcion {
 
-        Incidente incidente = getById(id);
+        Incidente incidente = incidenteRepo.findIncidenteById(id)
+                .orElseThrow(() -> incidenteNoEncontrado(id));
         Incidente.Estado estadoActual = incidente.getEstado();
 
         if (nuevoEstado == Incidente.Estado.RESUELTO) {
@@ -152,19 +148,8 @@ public class IncidenteServiceImpl implements IncidenteService {
             );
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
-
-        incidente.setEstado(nuevoEstado);
-        Incidente actualizado = incidenteRepo.save(incidente);
-
-        HistorialEstadoIncidente registro = new HistorialEstadoIncidente();
-        registro.setIncidente(actualizado);
-        registro.setEstadoAnterior(estadoActual);
-        registro.setEstadoNuevo(nuevoEstado);
-        registro.setFechaHora(ahora);
-        historialRepo.save(registro);
-
-        return actualizado;
+        incidente.registrarTransicion(nuevoEstado, LocalDateTime.now());
+        return incidente;
     }
 
     @Override
@@ -172,6 +157,10 @@ public class IncidenteServiceImpl implements IncidenteService {
     public List<HistorialEstadoIncidente> getHistorial(Long id) throws Excepcion {
         getById(id);
         return historialRepo.findByIncidenteIdOrderByFechaHoraAscIdAsc(id);
+    }
+
+    private Excepcion incidenteNoEncontrado(Long id) {
+        return new Excepcion("id", "No existe un incidente con el identificador " + id, 404);
     }
 
     private LocalDate convertirALocalDate(Date fecha) {
