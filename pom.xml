@@ -17,9 +17,9 @@
     </parent>
 
     <groupId>DESI_TP</groupId>
-    <artifactId>MelliniMontenegroSponzaTroisiTP</artifactId>
+    <artifactId>MeliniMontenegroSponzaTroisiTP</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>MelliniMontenegroSponzaTroisiTP</name>
+    <name>MeliniMontenegroSponzaTroisiTP</name>
     <description>PROYECTO TP3</description>
 
     <properties>

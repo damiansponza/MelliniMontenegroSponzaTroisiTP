@@ -21,10 +21,10 @@ import io.swagger.v3.oas.annotations.info.Info;
     )
 )
 @SpringBootApplication
-public class MelliniMontenegroSponzaTroisiTpApplication {
+public class MeliniMontenegroSponzaTroisiTpApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(MelliniMontenegroSponzaTroisiTpApplication.class, args);
+		SpringApplication.run(MeliniMontenegroSponzaTroisiTpApplication.class, args);
 	}
 
 }
