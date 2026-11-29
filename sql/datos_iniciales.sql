@@ -11,6 +11,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 DELETE FROM pagos;
 DELETE FROM facturas;
 DELETE FROM contrato;
+DELETE FROM publicacion;
 DELETE FROM propiedad_fotos;
 DELETE FROM propiedad;
 DELETE FROM persona_notas;
@@ -21,6 +22,7 @@ DELETE FROM provincia;
 ALTER TABLE provincia AUTO_INCREMENT = 1;
 ALTER TABLE ciudad AUTO_INCREMENT = 1;
 ALTER TABLE propiedad AUTO_INCREMENT = 1;
+ALTER TABLE publicacion AUTO_INCREMENT = 1;
 ALTER TABLE facturas AUTO_INCREMENT = 1;
 ALTER TABLE pagos AUTO_INCREMENT = 1;
 
