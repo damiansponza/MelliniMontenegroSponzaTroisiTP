@@ -1,7 +1,7 @@
 package DAOS_TP.entidades;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,12 +28,12 @@ public class InformeResolucion {
     private String trabajoRealizado;
 
     @Column(nullable = false)
-    private LocalDate fechaResolucion;
+    private LocalDateTime fechaResolucion;
 
-    @Column(precision = 12, scale = 2)
+    @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal costo;
 
-    @Column(nullable = false, length = 1000)
+    @Column(length = 1000)
     private String observaciones;
 
     @Column(nullable = false)
@@ -42,7 +42,7 @@ public class InformeResolucion {
     protected InformeResolucion() {
     }
 
-    public InformeResolucion(Incidente incidente, String trabajoRealizado, LocalDate fechaResolucion,
+    public InformeResolucion(Incidente incidente, String trabajoRealizado, LocalDateTime fechaResolucion,
                              BigDecimal costo, String observaciones, String responsable) {
         this.incidente = incidente;
         this.trabajoRealizado = trabajoRealizado;
@@ -64,7 +64,7 @@ public class InformeResolucion {
         return trabajoRealizado;
     }
 
-    public LocalDate getFechaResolucion() {
+    public LocalDateTime getFechaResolucion() {
         return fechaResolucion;
     }
 

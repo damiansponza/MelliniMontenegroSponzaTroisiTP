@@ -110,7 +110,7 @@ UNION ALL
 SELECT 104, NULL, 'ABIERTO', '2026-11-10 12:00:00' FROM DUAL WHERE @cargar_datos_iniciales;
 
 INSERT INTO informes_resolucion (id, incidente_id, trabajo_realizado, fecha_resolucion, costo, observaciones, responsable)
-SELECT 1, 103, 'Se reemplazo el pulsador del timbre.', '2026-11-10', 18500.00, 'Se comprobo el funcionamiento del timbre.', 'Tecnico electricista'
+SELECT 1, 103, 'Se reemplazo el pulsador del timbre.', '2026-11-10 11:45:00', 18500.00, 'Se comprobo el funcionamiento del timbre.', 'Tecnico electricista'
 FROM DUAL WHERE @cargar_datos_iniciales;
 
 COMMIT;

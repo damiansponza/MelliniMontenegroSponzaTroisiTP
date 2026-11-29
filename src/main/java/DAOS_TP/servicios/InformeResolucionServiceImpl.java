@@ -1,6 +1,7 @@
 package DAOS_TP.servicios;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -37,10 +38,11 @@ public class InformeResolucionServiceImpl implements InformeResolucionService {
             throw new Excepcion("estado", "Solo se pueden resolver incidentes en estado EN_PROCESO.", 409);
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        String observaciones = dto.getObservaciones();
         InformeResolucion informe = new InformeResolucion(
-                incidente, dto.getTrabajoRealizado().strip(), ahora.toLocalDate(),
-                dto.getCosto(), dto.getObservaciones().strip(), dto.getResponsable().strip());
+                incidente, dto.getTrabajoRealizado().strip(), ahora, dto.getCosto(),
+                observaciones == null ? null : observaciones.strip(), dto.getResponsable().strip());
 
         incidente.registrarTransicion(Incidente.Estado.RESUELTO, ahora);
         return informeRepo.save(informe);

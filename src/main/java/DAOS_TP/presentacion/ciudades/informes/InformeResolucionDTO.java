@@ -19,11 +19,11 @@ public class InformeResolucionDTO {
     @Size(max = 1000)
     private String trabajoRealizado;
 
+    @NotNull
     @PositiveOrZero
     @Digits(integer = 10, fraction = 2)
     private BigDecimal costo;
 
-    @NotBlank
     @Size(max = 1000)
     private String observaciones;
 

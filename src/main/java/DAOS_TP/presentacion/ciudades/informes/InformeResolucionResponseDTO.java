@@ -1,7 +1,7 @@
 package DAOS_TP.presentacion.ciudades.informes;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import org.springframework.hateoas.Links;
 import org.springframework.hateoas.RepresentationModel;
@@ -15,7 +15,7 @@ public class InformeResolucionResponseDTO extends RepresentationModel<InformeRes
     private final Long id;
     private final Long incidenteId;
     private final String trabajoRealizado;
-    private final LocalDate fechaResolucion;
+    private final LocalDateTime fechaResolucion;
     private final BigDecimal costo;
     private final String observaciones;
     private final String responsable;
@@ -42,7 +42,7 @@ public class InformeResolucionResponseDTO extends RepresentationModel<InformeRes
         return trabajoRealizado;
     }
 
-    public LocalDate getFechaResolucion() {
+    public LocalDateTime getFechaResolucion() {
         return fechaResolucion;
     }
 
