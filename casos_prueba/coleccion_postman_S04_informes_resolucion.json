@@ -1,0 +1,992 @@
+{
+  "info": {
+    "name": "DAOS 2026 - HogarYA - S04 Informes de resolución y Recorrido Integrador S03 + S04",
+    "description": "Seis casos individuales y recorrido S03 + S04 con datos precargados del SQL inicial. Usar una base de prueba nueva y ejecutar la Parte A y luego la Parte B.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    }
+  ],
+  "item": [
+    {
+      "name": "Parte A - Casos individuales S04",
+      "item": [
+        {
+          "name": "01 - Resolver el incidente 101 (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"incidenteId\": 101,\n    \"trabajoRealizado\": \"Se reemplazó la válvula y se verificó el suministro.\",\n    \"costo\": 45000.75,\n    \"observaciones\": \"Sin pérdidas durante la prueba.\",\n    \"responsable\": \"Técnico de mantenimiento\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Guarda los datos del informe y devuelve Location', function () {",
+                  "  const informe = pm.response.json();",
+                  "  pm.expect(informe.id).to.eql(2);",
+                  "  pm.expect(informe.incidenteId).to.eql(101);",
+                  "  pm.expect(informe.trabajoRealizado).to.eql(\"Se reemplazó la válvula y se verificó el suministro.\");",
+                  "  pm.expect(informe.costo).to.eql(45000.75);",
+                  "  pm.expect(informe.observaciones).to.eql(\"Sin pérdidas durante la prueba.\");",
+                  "  pm.expect(informe.responsable).to.eql(\"Técnico de mantenimiento\");",
+                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.include('/informes-resolucion/' + informe.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificación del caso 01 - El incidente queda RESUELTO (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "101"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado del incidente persistido', function () {",
+                  "  const incidente = pm.response.json();",
+                  "  pm.expect(incidente.estado).to.eql('RESUELTO');",
+                  "  const enlaces = incidente._links || incidente.links;",
+                  "  const enlace = Array.isArray(enlaces) ? enlaces.find(item => item.rel === 'informes') : enlaces.informes;",
+                  "  pm.expect(enlace.href).to.include('/informes-resolucion?incidenteId=' + incidente.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificación del caso 01 - Se registra la transición (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/101/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "101",
+                "historial"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El historial conserva todas las transiciones en orden', function () {",
+                  "  const respuesta = pm.response.json();",
+                  "  const historial = respuesta.content || Object.values(respuesta._embedded || {})[0];",
+                  "  pm.expect(historial.map(item => [item.estadoAnterior, item.estadoNuevo])).to.eql([[null,\"ABIERTO\"],[\"ABIERTO\",\"EN_PROCESO\"],[\"EN_PROCESO\",\"RESUELTO\"]]);",
+                  "  pm.expect(historial.every(item => /^\\d{4}-\\d{2}-\\d{2}T/.test(item.fechaHora))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Consultar el informe inicial 1 (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion",
+                "1"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El detalle coincide con el informe de los datos iniciales', function () {",
+                  "  const informe = pm.response.json();",
+                  "  pm.expect(informe.id).to.eql(1);",
+                  "  pm.expect(informe.incidenteId).to.eql(103);",
+                  "  pm.expect(informe.trabajoRealizado).to.eql(\"Se reemplazo el pulsador del timbre.\");",
+                  "  pm.expect(informe.fechaResolucion).to.eql(\"2026-11-10\");",
+                  "  pm.expect(informe.costo).to.eql(18500);",
+                  "  pm.expect(informe.observaciones).to.eql(\"Se comprobo el funcionamiento del timbre.\");",
+                  "  pm.expect(informe.responsable).to.eql(\"Tecnico electricista\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Listar informes del incidente 103 (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion?incidenteId=103",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ],
+              "query": [
+                {
+                  "key": "incidenteId",
+                  "value": "103"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Informes del incidente en orden de resolución', function () {",
+                  "  const informes = pm.response.json();",
+                  "  pm.expect(informes.map(informe => informe.id)).to.eql([1]);",
+                  "  pm.expect(informes.every(informe => informe.incidenteId === 103)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Rechazo por datos inválidos - costo negativo (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"incidenteId\": 102,\n    \"trabajoRealizado\": \"Se reemplazó la válvula y se verificó el suministro.\",\n    \"costo\": -1,\n    \"observaciones\": \"Sin pérdidas durante la prueba.\",\n    \"responsable\": \"Técnico de mantenimiento\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('El error corresponde al costo', function () {",
+                  "  pm.expect(pm.response.json().some(item => item.atributo === 'costo')).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificación del caso 04 - El incidente sigue EN_PROCESO (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/102",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "102"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado del incidente persistido', function () {",
+                  "  const incidente = pm.response.json();",
+                  "  pm.expect(incidente.estado).to.eql('EN_PROCESO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificación del caso 04 - Sin informes parciales (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion?incidenteId=102",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ],
+              "query": [
+                {
+                  "key": "incidenteId",
+                  "value": "102"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Informes del incidente en orden de resolución', function () {",
+                  "  const informes = pm.response.json();",
+                  "  pm.expect(informes.map(informe => informe.id)).to.eql([]);",
+                  "  pm.expect(informes.every(informe => informe.incidenteId === 102)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Rechazo por incidente inexistente (404 Not Found)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"incidenteId\": 999999,\n    \"trabajoRealizado\": \"Se reemplazó la válvula y se verificó el suministro.\",\n    \"costo\": 45000.75,\n    \"observaciones\": \"Sin pérdidas durante la prueba.\",\n    \"responsable\": \"Técnico de mantenimiento\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('El error señala el incidente', function () {",
+                  "  pm.expect(pm.response.json().atributo).to.eql('incidenteId');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Rechazar otra resolución del incidente 103 (409 Conflict)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"incidenteId\": 103,\n    \"trabajoRealizado\": \"Se reemplazó la válvula y se verificó el suministro.\",\n    \"costo\": 45000.75,\n    \"observaciones\": \"Sin pérdidas durante la prueba.\",\n    \"responsable\": \"Técnico de mantenimiento\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('La restricción corresponde al estado', function () {",
+                  "  pm.expect(pm.response.json().atributo).to.eql('estado');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificación del caso 06 - El informe original se conserva (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion?incidenteId=103",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ],
+              "query": [
+                {
+                  "key": "incidenteId",
+                  "value": "103"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Informes del incidente en orden de resolución', function () {",
+                  "  const informes = pm.response.json();",
+                  "  pm.expect(informes.map(informe => informe.id)).to.eql([1]);",
+                  "  pm.expect(informes.every(informe => informe.incidenteId === 103)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Parte B - Recorrido integrador S03 + S04",
+      "item": [
+        {
+          "name": "Paso 1 - Consultar el incidente inicial 104 (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/104",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "104"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El incidente 104 está ABIERTO y pertenece al contrato 1001', function () {",
+                  "  const incidente = pm.response.json();",
+                  "  pm.expect(incidente.id).to.eql(104);",
+                  "  pm.expect(incidente.numeroContrato).to.eql(1001);",
+                  "  pm.expect(incidente.estado).to.eql('ABIERTO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 2 - Pasar a EN_PROCESO (200 OK)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/104/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "104",
+                "estado"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"estado\": \"EN_PROCESO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado EN_PROCESO', function () {",
+                  "  pm.expect(pm.response.json().estado).to.eql('EN_PROCESO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 2 - Rechazar cambio a RESUELTO desde S03 (409 Conflict)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/104/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "104",
+                "estado"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"estado\": \"RESUELTO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+                  "pm.test('El cambio directo se rechaza', function () {",
+                  "  pm.expect(pm.response.json().atributo).to.eql('estado');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 3 - Registrar el primer informe (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"incidenteId\": 104,\n    \"trabajoRealizado\": \"Se reemplazó el cierre y se probó la ventana.\",\n    \"costo\": 45000.75,\n    \"observaciones\": \"La ventana cierra sin rozar.\",\n    \"responsable\": \"Técnico de mantenimiento\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Guarda los datos del informe y devuelve Location', function () {",
+                  "  const informe = pm.response.json();",
+                  "  pm.expect(informe.id).to.eql(3);",
+                  "  pm.expect(informe.incidenteId).to.eql(104);",
+                  "  pm.expect(informe.trabajoRealizado).to.eql(\"Se reemplazó el cierre y se probó la ventana.\");",
+                  "  pm.expect(informe.costo).to.eql(45000.75);",
+                  "  pm.expect(informe.observaciones).to.eql(\"La ventana cierra sin rozar.\");",
+                  "  pm.expect(informe.responsable).to.eql(\"Técnico de mantenimiento\");",
+                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.include('/informes-resolucion/' + informe.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 4 - Reabrir el incidente (200 OK)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/104/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "104",
+                "estado"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"estado\": \"REABIERTO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado REABIERTO', function () {",
+                  "  pm.expect(pm.response.json().estado).to.eql('REABIERTO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 4 - Volver a EN_PROCESO (200 OK)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/104/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "104",
+                "estado"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"estado\": \"EN_PROCESO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado EN_PROCESO', function () {",
+                  "  pm.expect(pm.response.json().estado).to.eql('EN_PROCESO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 5 - Registrar el segundo informe sin costo (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"incidenteId\": 104,\n    \"trabajoRealizado\": \"Se ajustó el marco y se verificó el cierre.\",\n    \"observaciones\": \"Trabajo cubierto por garantía.\",\n    \"responsable\": \"Técnico de guardia\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Guarda los datos del informe y devuelve Location', function () {",
+                  "  const informe = pm.response.json();",
+                  "  pm.expect(informe.id).to.eql(4);",
+                  "  pm.expect(informe.incidenteId).to.eql(104);",
+                  "  pm.expect(informe.trabajoRealizado).to.eql(\"Se ajustó el marco y se verificó el cierre.\");",
+                  "  pm.expect(informe.observaciones).to.eql(\"Trabajo cubierto por garantía.\");",
+                  "  pm.expect(informe.responsable).to.eql(\"Técnico de guardia\");",
+                  "  pm.expect(informe.costo).to.eql(null);",
+                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.include('/informes-resolucion/' + informe.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 6 - Consultar ambos informes (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion?incidenteId=104",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ],
+              "query": [
+                {
+                  "key": "incidenteId",
+                  "value": "104"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Informes del incidente en orden de resolución', function () {",
+                  "  const informes = pm.response.json();",
+                  "  pm.expect(informes.map(informe => informe.id)).to.eql([3, 4]);",
+                  "  pm.expect(informes.every(informe => informe.incidenteId === 104)).to.eql(true);",
+                  "  pm.expect(informes[0].trabajoRealizado).to.eql(\"Se reemplazó el cierre y se probó la ventana.\");",
+                  "  pm.expect(informes[0].costo).to.eql(45000.75);",
+                  "  pm.expect(informes[1].trabajoRealizado).to.eql(\"Se ajustó el marco y se verificó el cierre.\");",
+                  "  pm.expect(informes[1].costo).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 6 - Consultar las seis transiciones del historial (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/104/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "104",
+                "historial"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El historial conserva todas las transiciones en orden', function () {",
+                  "  const respuesta = pm.response.json();",
+                  "  const historial = respuesta.content || Object.values(respuesta._embedded || {})[0];",
+                  "  pm.expect(historial.map(item => [item.estadoAnterior, item.estadoNuevo])).to.eql([[null,\"ABIERTO\"],[\"ABIERTO\",\"EN_PROCESO\"],[\"EN_PROCESO\",\"RESUELTO\"],[\"RESUELTO\",\"REABIERTO\"],[\"REABIERTO\",\"EN_PROCESO\"],[\"EN_PROCESO\",\"RESUELTO\"]]);",
+                  "  pm.expect(historial.every(item => /^\\d{4}-\\d{2}-\\d{2}T/.test(item.fechaHora))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paso 6 - Confirmar el estado final del incidente (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/104",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "104"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Estado del incidente persistido', function () {",
+                  "  const incidente = pm.response.json();",
+                  "  pm.expect(incidente.estado).to.eql('RESUELTO');",
+                  "  const enlaces = incidente._links || incidente.links;",
+                  "  const enlace = Array.isArray(enlaces) ? enlaces.find(item => item.rel === 'informes') : enlaces.informes;",
+                  "  pm.expect(enlace.href).to.include('/informes-resolucion?incidenteId=' + incidente.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

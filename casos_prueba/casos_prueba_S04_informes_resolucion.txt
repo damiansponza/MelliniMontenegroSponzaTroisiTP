@@ -1,0 +1,185 @@
+PARTE A - CASOS DE PRUEBA INDIVIDUALES S04 (6 CASOS)
+
+
+[CASO 01] Operación principal exitosa - Resolver el incidente 101
+- Datos necesarios — Incidente 101, «Perdida bajo la pileta», en estado EN_PROCESO.
+  Se registra el reemplazo de la válvula con un costo de 45000.75.
+- Código HTTP esperado — 201 Created en el POST y 200 OK en ambas consultas.
+- Resultado esperado — Se crea el informe 2 para el incidente 101 con fecha del día,
+  costo de 45000.75 y cabecera Location terminada en /informes-resolucion/2.
+  El incidente queda RESUELTO y el historial conserva ABIERTO y EN_PROCESO,
+  seguido de la transición EN_PROCESO → RESUELTO.
+
+curl --location --request POST 'http://localhost:8081/informes-resolucion' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "incidenteId": 101,
+    "trabajoRealizado": "Se reemplazó la válvula y se verificó el suministro.",
+    "costo": 45000.75,
+    "observaciones": "Sin pérdidas durante la prueba.",
+    "responsable": "Técnico de mantenimiento"
+}'
+
+curl --location --request GET 'http://localhost:8081/incidentes/101'
+
+curl --location --request GET 'http://localhost:8081/incidentes/101/historial'
+
+[CASO 02] Consulta por identificador - Obtener el informe inicial 1
+- Datos necesarios — Informe 1 precargado, asociado al incidente 103 «Timbre averiado».
+- Código HTTP esperado — 200 OK.
+- Resultado esperado — id = 1, incidenteId = 103, fechaResolucion = 2026-11-10,
+  costo = 18500.00, trabajoRealizado = «Se reemplazo el pulsador del timbre.»,
+  observaciones = «Se comprobo el funcionamiento del timbre.»
+  y responsable = «Tecnico electricista».
+
+curl --location --request GET 'http://localhost:8081/informes-resolucion/1'
+
+[CASO 03] Listado con filtro - Consultar los informes del incidente 103
+- Datos necesarios — Incidente 103 en estado RESUELTO con el informe 1 asociado.
+- Código HTTP esperado — 200 OK.
+- Resultado esperado — Lista de un elemento con id = 1 e incidenteId = 103.
+
+curl --location --request GET 'http://localhost:8081/informes-resolucion?incidenteId=103'
+
+[CASO 04] Rechazo por datos inválidos - Costo negativo para el incidente 102
+- Datos necesarios — Incidente 102, «Humedad en el bano», en estado EN_PROCESO.
+  Se intenta registrar un informe con costo = -1.
+- Código HTTP esperado — 400 Bad Request en el POST y 200 OK en ambas consultas.
+- Resultado esperado — El error señala el atributo costo. El incidente 102 sigue
+  EN_PROCESO y el listado de informes para ese incidente devuelve [].
+
+curl --location --request POST 'http://localhost:8081/informes-resolucion' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "incidenteId": 102,
+    "trabajoRealizado": "Se reemplazó la válvula y se verificó el suministro.",
+    "costo": -1,
+    "observaciones": "Sin pérdidas durante la prueba.",
+    "responsable": "Técnico de mantenimiento"
+}'
+
+curl --location --request GET 'http://localhost:8081/incidentes/102'
+
+curl --location --request GET 'http://localhost:8081/informes-resolucion?incidenteId=102'
+
+[CASO 05] Rechazo por recurso inexistente - Incidente 999999
+- Datos necesarios — incidenteId = 999999, inexistente en la base de prueba.
+- Código HTTP esperado — 404 Not Found.
+- Resultado esperado — {"atributo":"incidenteId","error":"No existe el incidente indicado."}
+
+curl --location --request POST 'http://localhost:8081/informes-resolucion' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "incidenteId": 999999,
+    "trabajoRealizado": "Se reemplazó la válvula y se verificó el suministro.",
+    "costo": 45000.75,
+    "observaciones": "Sin pérdidas durante la prueba.",
+    "responsable": "Técnico de mantenimiento"
+}'
+
+[CASO 06] Rechazo por conflicto de negocio - Incidente 103 ya resuelto
+- Datos necesarios — Incidente 103 en estado RESUELTO con el informe 1 precargado.
+- Código HTTP esperado — 409 Conflict en el POST y 200 OK al consultar sus informes.
+- Resultado esperado — {"atributo":"estado","error":"Solo se pueden resolver incidentes en estado EN_PROCESO."}
+  La lista de informes del incidente 103 sigue conteniendo únicamente el informe 1.
+
+curl --location --request POST 'http://localhost:8081/informes-resolucion' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "incidenteId": 103,
+    "trabajoRealizado": "Se reemplazó la válvula y se verificó el suministro.",
+    "costo": 45000.75,
+    "observaciones": "Sin pérdidas durante la prueba.",
+    "responsable": "Técnico de mantenimiento"
+}'
+
+curl --location --request GET 'http://localhost:8081/informes-resolucion?incidenteId=103'
+
+PARTE B - RECORRIDO INTEGRADOR DE INCIDENTES E INFORMES (S03 + S04)
+
+Objetivo
+Resolver dos veces el incidente 104, «Ventana que no cierra», que está ABIERTO
+en los datos iniciales. Se comprueba que la reapertura conserva el primer
+informe y que cada resolución agrega una transición al historial.
+
+[PASO 1] Consultar el incidente 104
+- Código HTTP esperado — 200 OK.
+- Resultado esperado — Incidente 104 del contrato 1001 en estado ABIERTO.
+
+curl --location --request GET 'http://localhost:8081/incidentes/104'
+
+[PASO 2] Pasar el incidente 104 a EN_PROCESO
+- Código HTTP esperado — 200 OK al pasar a EN_PROCESO y 409 Conflict al intentar
+  pasar directamente a RESUELTO desde el endpoint de cambio de estado.
+- Resultado esperado — El incidente 104 queda EN_PROCESO.
+
+curl --location --request PATCH 'http://localhost:8081/incidentes/104/estado' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "estado": "EN_PROCESO"
+}'
+
+curl --location --request PATCH 'http://localhost:8081/incidentes/104/estado' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "estado": "RESUELTO"
+}'
+
+[PASO 3] Registrar la primera resolución del incidente 104
+- Código HTTP esperado — 201 Created.
+- Resultado esperado — Se guarda el informe 3, con costo de 45000.75.
+
+curl --location --request POST 'http://localhost:8081/informes-resolucion' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "incidenteId": 104,
+    "trabajoRealizado": "Se reemplazó el cierre y se probó la ventana.",
+    "costo": 45000.75,
+    "observaciones": "La ventana cierra sin rozar.",
+    "responsable": "Técnico de mantenimiento"
+}'
+
+[PASO 4] Reabrir el incidente 104 y volver a EN_PROCESO
+- Código HTTP esperado — 200 OK en ambos cambios.
+- Resultado esperado — El incidente pasa a REABIERTO y luego a EN_PROCESO.
+
+curl --location --request PATCH 'http://localhost:8081/incidentes/104/estado' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "estado": "REABIERTO"
+}'
+
+curl --location --request PATCH 'http://localhost:8081/incidentes/104/estado' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "estado": "EN_PROCESO"
+}'
+
+[PASO 5] Registrar la segunda resolución del incidente 104
+- Código HTTP esperado — 201 Created.
+- Resultado esperado — Se guarda el informe 4 con costo null y observación
+  «Trabajo cubierto por garantía.».
+
+curl --location --request POST 'http://localhost:8081/informes-resolucion' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "incidenteId": 104,
+    "trabajoRealizado": "Se ajustó el marco y se verificó el cierre.",
+    "observaciones": "Trabajo cubierto por garantía.",
+    "responsable": "Técnico de guardia"
+}'
+
+[PASO 6] Consultar los informes, el historial y el estado final del incidente 104
+- Código HTTP esperado — 200 OK en las tres consultas.
+- Resultado esperado — Se devuelven los informes 3 y 4, en ese orden, con
+  sus respectivos costos 45000.75 y null. El historial registra ABIERTO →
+  EN_PROCESO → RESUELTO → REABIERTO → EN_PROCESO → RESUELTO, con fecha y hora
+  para cada entrada. El incidente queda RESUELTO.
+
+curl --location --request GET 'http://localhost:8081/informes-resolucion?incidenteId=104'
+
+curl --location --request GET 'http://localhost:8081/incidentes/104/historial'
+
+curl --location --request GET 'http://localhost:8081/incidentes/104'
+
+
