@@ -1,13 +1,41 @@
 {
   "info": {
     "name": "DAOS 2026 - HogarYA - S04 Informes de resolución y Recorrido Integrador S03 + S04",
-    "description": "Seis casos individuales y recorrido S03 + S04 con datos precargados del SQL inicial. Usar una base de prueba nueva y ejecutar la Parte A y luego la Parte B.",
+    "description": "Seis casos individuales y recorrido S03 + S04 desde el alta del incidente. Usar una base de prueba nueva y ejecutar la Parte A y luego la Parte B.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:8081"
+    },
+    {
+      "key": "fechaInforme2",
+      "value": ""
+    },
+    {
+      "key": "incidenteIntegradorId",
+      "value": ""
+    },
+    {
+      "key": "primerInformeId",
+      "value": ""
+    },
+    {
+      "key": "segundoInformeId",
+      "value": ""
+    },
+    {
+      "key": "primeraResolucion",
+      "value": ""
+    },
+    {
+      "key": "segundaResolucion",
+      "value": ""
+    },
+    {
+      "key": "fechaInformeInicial",
+      "value": ""
     }
   ],
   "item": [
@@ -62,8 +90,9 @@
                   "  pm.expect(informe.costo).to.eql(45000.75);",
                   "  pm.expect(informe.observaciones).to.eql(\"Sin pérdidas durante la prueba.\");",
                   "  pm.expect(informe.responsable).to.eql(\"Técnico de mantenimiento\");",
-                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?$/);",
                   "  pm.expect(pm.response.headers.get('Location')).to.include('/informes-resolucion/' + informe.id);",
+                  "  pm.collectionVariables.set('fechaInforme2', String(informe.fechaResolucion));",
                   "});"
                 ]
               }
@@ -144,6 +173,7 @@
                   "  const historial = respuesta.content || Object.values(respuesta._embedded || {})[0];",
                   "  pm.expect(historial.map(item => [item.estadoAnterior, item.estadoNuevo])).to.eql([[null,\"ABIERTO\"],[\"ABIERTO\",\"EN_PROCESO\"],[\"EN_PROCESO\",\"RESUELTO\"]]);",
                   "  pm.expect(historial.every(item => /^\\d{4}-\\d{2}-\\d{2}T/.test(item.fechaHora))).to.eql(true);",
+                  "  pm.expect(historial[2].fechaHora).to.eql(pm.collectionVariables.get('fechaInforme2'));",
                   "});"
                 ]
               }
@@ -183,10 +213,56 @@
                   "  pm.expect(informe.id).to.eql(1);",
                   "  pm.expect(informe.incidenteId).to.eql(103);",
                   "  pm.expect(informe.trabajoRealizado).to.eql(\"Se reemplazo el pulsador del timbre.\");",
-                  "  pm.expect(informe.fechaResolucion).to.eql(\"2026-11-10\");",
+                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?$/);",
                   "  pm.expect(informe.costo).to.eql(18500);",
                   "  pm.expect(informe.observaciones).to.eql(\"Se comprobo el funcionamiento del timbre.\");",
                   "  pm.expect(informe.responsable).to.eql(\"Tecnico electricista\");",
+                  "  const enlaces = informe._links || informe.links;",
+                  "  const enlaceSelf = Array.isArray(enlaces) ? enlaces.find(item => item.rel === 'self') : enlaces.self;",
+                  "  const enlaceIncidente = Array.isArray(enlaces) ? enlaces.find(item => item.rel === 'incidente') : enlaces.incidente;",
+                  "  pm.expect(enlaceSelf.href).to.include('/informes-resolucion/1');",
+                  "  pm.expect(enlaceIncidente.href).to.include('/incidentes/103');",
+                  "  pm.collectionVariables.set('fechaInformeInicial', informe.fechaResolucion);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificación del caso 02 - Fecha y hora del informe precargado (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/103/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "103",
+                "historial"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El informe inicial y el historial muestran la misma fecha y hora', function () {",
+                  "  const respuesta = pm.response.json();",
+                  "  const historial = respuesta.content || Object.values(respuesta._embedded || {})[0];",
+                  "  const resolucion = historial.filter(item => item.estadoNuevo === 'RESUELTO');",
+                  "  pm.expect(resolucion.map(item => item.fechaHora)).to.eql([pm.collectionVariables.get('fechaInformeInicial')]);",
                   "});"
                 ]
               }
@@ -285,6 +361,102 @@
           ]
         },
         {
+          "name": "04b - Rechazo por datos inválidos - costo omitido (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"incidenteId\": 102,\n    \"trabajoRealizado\": \"Se reemplazó la válvula y se verificó el suministro.\",\n    \"observaciones\": \"Sin pérdidas durante la prueba.\",\n    \"responsable\": \"Técnico de mantenimiento\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('El error corresponde al costo', function () {",
+                  "  pm.expect(pm.response.json().some(item => item.atributo === 'costo')).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04c - Rechazo por datos inválidos - costo nulo (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/informes-resolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "informes-resolucion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"incidenteId\": 102,\n    \"trabajoRealizado\": \"Se reemplazó la válvula y se verificó el suministro.\",\n    \"observaciones\": \"Sin pérdidas durante la prueba.\",\n    \"responsable\": \"Técnico de mantenimiento\",\n    \"costo\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('El error corresponde al costo', function () {",
+                  "  pm.expect(pm.response.json().some(item => item.atributo === 'costo')).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Verificación del caso 04 - El incidente sigue EN_PROCESO (200 OK)",
           "request": {
             "method": "GET",
@@ -358,6 +530,45 @@
                   "  const informes = pm.response.json();",
                   "  pm.expect(informes.map(informe => informe.id)).to.eql([]);",
                   "  pm.expect(informes.every(informe => informe.incidenteId === 102)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificación del caso 04 - Historial sin transición a RESUELTO (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidentes/102/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidentes",
+                "102",
+                "historial"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('El historial conserva únicamente las entradas iniciales', function () {",
+                  "  const respuesta = pm.response.json();",
+                  "  const historial = respuesta.content || Object.values(respuesta._embedded || {})[0];",
+                  "  pm.expect(historial.map(item => item.estadoNuevo)).to.eql(['ABIERTO', 'EN_PROCESO']);",
                   "});"
                 ]
               }
@@ -509,24 +720,36 @@
       "name": "Parte B - Recorrido integrador S03 + S04",
       "item": [
         {
-          "name": "Paso 1 - Consultar el incidente inicial 104 (200 OK)",
+          "name": "Paso 1 - Registrar un incidente (201 Created)",
           "request": {
-            "method": "GET",
+            "method": "POST",
             "header": [
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/incidentes/104",
+              "raw": "{{baseUrl}}/incidentes",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "incidentes",
-                "104"
+                "incidentes"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n    \"numeroContrato\": 1001,\n    \"titulo\": \"Ventana del dormitorio no cierra\",\n    \"descripcion\": \"La traba de la ventana está floja.\",\n    \"categoria\": \"GENERAL\",\n    \"prioridad\": \"MEDIA\"\n}"
             }
           },
           "event": [
@@ -535,12 +758,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('El incidente 104 está ABIERTO y pertenece al contrato 1001', function () {",
+                  "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('El incidente nuevo comienza ABIERTO', function () {",
                   "  const incidente = pm.response.json();",
-                  "  pm.expect(incidente.id).to.eql(104);",
+                  "  pm.expect(incidente.id).to.be.a('number');",
                   "  pm.expect(incidente.numeroContrato).to.eql(1001);",
                   "  pm.expect(incidente.estado).to.eql('ABIERTO');",
+                  "  pm.collectionVariables.set('incidenteIntegradorId', String(incidente.id));",
                   "});"
                 ]
               }
@@ -562,13 +786,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/incidentes/104/estado",
+              "raw": "{{baseUrl}}/incidentes/{{incidenteIntegradorId}}/estado",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "incidentes",
-                "104",
+                "{{incidenteIntegradorId}}",
                 "estado"
               ]
             },
@@ -612,13 +836,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/incidentes/104/estado",
+              "raw": "{{baseUrl}}/incidentes/{{incidenteIntegradorId}}/estado",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "incidentes",
-                "104",
+                "{{incidenteIntegradorId}}",
                 "estado"
               ]
             },
@@ -672,7 +896,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"incidenteId\": 104,\n    \"trabajoRealizado\": \"Se reemplazó el cierre y se probó la ventana.\",\n    \"costo\": 45000.75,\n    \"observaciones\": \"La ventana cierra sin rozar.\",\n    \"responsable\": \"Técnico de mantenimiento\"\n}",
+              "raw": "{\n    \"incidenteId\": {{incidenteIntegradorId}},\n    \"trabajoRealizado\": \"Se reemplazó el cierre y se probó la ventana.\",\n    \"costo\": 45000.75,\n    \"observaciones\": \"La ventana cierra sin rozar.\",\n    \"responsable\": \"Técnico de mantenimiento\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -689,14 +913,16 @@
                   "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
                   "pm.test('Guarda los datos del informe y devuelve Location', function () {",
                   "  const informe = pm.response.json();",
-                  "  pm.expect(informe.id).to.eql(3);",
-                  "  pm.expect(informe.incidenteId).to.eql(104);",
+                  "  pm.expect(informe.id).to.be.a('number');",
+                  "  pm.expect(informe.incidenteId).to.eql(Number(pm.collectionVariables.get('incidenteIntegradorId')));",
                   "  pm.expect(informe.trabajoRealizado).to.eql(\"Se reemplazó el cierre y se probó la ventana.\");",
                   "  pm.expect(informe.costo).to.eql(45000.75);",
                   "  pm.expect(informe.observaciones).to.eql(\"La ventana cierra sin rozar.\");",
                   "  pm.expect(informe.responsable).to.eql(\"Técnico de mantenimiento\");",
-                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?$/);",
                   "  pm.expect(pm.response.headers.get('Location')).to.include('/informes-resolucion/' + informe.id);",
+                  "  pm.collectionVariables.set('primerInformeId', String(informe.id));",
+                  "  pm.collectionVariables.set('primeraResolucion', String(informe.fechaResolucion));",
                   "});"
                 ]
               }
@@ -718,13 +944,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/incidentes/104/estado",
+              "raw": "{{baseUrl}}/incidentes/{{incidenteIntegradorId}}/estado",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "incidentes",
-                "104",
+                "{{incidenteIntegradorId}}",
                 "estado"
               ]
             },
@@ -768,13 +994,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/incidentes/104/estado",
+              "raw": "{{baseUrl}}/incidentes/{{incidenteIntegradorId}}/estado",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "incidentes",
-                "104",
+                "{{incidenteIntegradorId}}",
                 "estado"
               ]
             },
@@ -804,7 +1030,7 @@
           ]
         },
         {
-          "name": "Paso 5 - Registrar el segundo informe sin costo (201 Created)",
+          "name": "Paso 5 - Registrar el segundo informe con costo cero y sin observaciones (201 Created)",
           "request": {
             "method": "POST",
             "header": [
@@ -828,7 +1054,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n    \"incidenteId\": 104,\n    \"trabajoRealizado\": \"Se ajustó el marco y se verificó el cierre.\",\n    \"observaciones\": \"Trabajo cubierto por garantía.\",\n    \"responsable\": \"Técnico de guardia\"\n}",
+              "raw": "{\n    \"incidenteId\": {{incidenteIntegradorId}},\n    \"trabajoRealizado\": \"Se ajustó el marco y se verificó el cierre.\",\n    \"responsable\": \"Técnico de guardia\",\n    \"costo\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -845,14 +1071,16 @@
                   "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
                   "pm.test('Guarda los datos del informe y devuelve Location', function () {",
                   "  const informe = pm.response.json();",
-                  "  pm.expect(informe.id).to.eql(4);",
-                  "  pm.expect(informe.incidenteId).to.eql(104);",
+                  "  pm.expect(informe.id).to.be.a('number');",
+                  "  pm.expect(informe.incidenteId).to.eql(Number(pm.collectionVariables.get('incidenteIntegradorId')));",
                   "  pm.expect(informe.trabajoRealizado).to.eql(\"Se ajustó el marco y se verificó el cierre.\");",
-                  "  pm.expect(informe.observaciones).to.eql(\"Trabajo cubierto por garantía.\");",
+                  "  pm.expect(informe.observaciones).to.eql(null);",
                   "  pm.expect(informe.responsable).to.eql(\"Técnico de guardia\");",
-                  "  pm.expect(informe.costo).to.eql(null);",
-                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "  pm.expect(informe.costo).to.eql(0);",
+                  "  pm.expect(informe.fechaResolucion).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?$/);",
                   "  pm.expect(pm.response.headers.get('Location')).to.include('/informes-resolucion/' + informe.id);",
+                  "  pm.collectionVariables.set('segundoInformeId', String(informe.id));",
+                  "  pm.collectionVariables.set('segundaResolucion', String(informe.fechaResolucion));",
                   "});"
                 ]
               }
@@ -870,7 +1098,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/informes-resolucion?incidenteId=104",
+              "raw": "{{baseUrl}}/informes-resolucion?incidenteId={{incidenteIntegradorId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -880,7 +1108,7 @@
               "query": [
                 {
                   "key": "incidenteId",
-                  "value": "104"
+                  "value": "{{incidenteIntegradorId}}"
                 }
               ]
             }
@@ -894,12 +1122,14 @@
                   "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Informes del incidente en orden de resolución', function () {",
                   "  const informes = pm.response.json();",
-                  "  pm.expect(informes.map(informe => informe.id)).to.eql([3, 4]);",
-                  "  pm.expect(informes.every(informe => informe.incidenteId === 104)).to.eql(true);",
+                  "  pm.expect(informes.map(informe => informe.id)).to.eql([Number(pm.collectionVariables.get('primerInformeId')), Number(pm.collectionVariables.get('segundoInformeId'))]);",
+                  "  pm.expect(informes.every(informe => informe.incidenteId === Number(pm.collectionVariables.get('incidenteIntegradorId')))).to.eql(true);",
                   "  pm.expect(informes[0].trabajoRealizado).to.eql(\"Se reemplazó el cierre y se probó la ventana.\");",
                   "  pm.expect(informes[0].costo).to.eql(45000.75);",
                   "  pm.expect(informes[1].trabajoRealizado).to.eql(\"Se ajustó el marco y se verificó el cierre.\");",
-                  "  pm.expect(informes[1].costo).to.eql(null);",
+                  "  pm.expect(informes[1].costo).to.eql(0);",
+                  "  pm.expect(informes[1].observaciones).to.eql(null);",
+                  "  pm.expect(informes.map(informe => informe.fechaResolucion)).to.eql([pm.collectionVariables.get('primeraResolucion'), pm.collectionVariables.get('segundaResolucion')]);",
                   "});"
                 ]
               }
@@ -917,13 +1147,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/incidentes/104/historial",
+              "raw": "{{baseUrl}}/incidentes/{{incidenteIntegradorId}}/historial",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "incidentes",
-                "104",
+                "{{incidenteIntegradorId}}",
                 "historial"
               ]
             }
@@ -940,6 +1170,8 @@
                   "  const historial = respuesta.content || Object.values(respuesta._embedded || {})[0];",
                   "  pm.expect(historial.map(item => [item.estadoAnterior, item.estadoNuevo])).to.eql([[null,\"ABIERTO\"],[\"ABIERTO\",\"EN_PROCESO\"],[\"EN_PROCESO\",\"RESUELTO\"],[\"RESUELTO\",\"REABIERTO\"],[\"REABIERTO\",\"EN_PROCESO\"],[\"EN_PROCESO\",\"RESUELTO\"]]);",
                   "  pm.expect(historial.every(item => /^\\d{4}-\\d{2}-\\d{2}T/.test(item.fechaHora))).to.eql(true);",
+                  "  const resoluciones = historial.filter(item => item.estadoNuevo === 'RESUELTO');",
+                  "  pm.expect(resoluciones.map(item => item.fechaHora)).to.eql([pm.collectionVariables.get('primeraResolucion'), pm.collectionVariables.get('segundaResolucion')]);",
                   "});"
                 ]
               }
@@ -957,13 +1189,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/incidentes/104",
+              "raw": "{{baseUrl}}/incidentes/{{incidenteIntegradorId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "incidentes",
-                "104"
+                "{{incidenteIntegradorId}}"
               ]
             }
           },

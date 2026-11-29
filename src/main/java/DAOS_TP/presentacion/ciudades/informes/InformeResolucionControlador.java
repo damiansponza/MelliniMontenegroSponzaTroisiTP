@@ -41,7 +41,7 @@ public class InformeResolucionControlador {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Registra un informe y resuelve el incidente",
-            description = "El incidente debe estar EN_PROCESO. La fecha de resolución se genera en el servidor.")
+            description = "El incidente debe estar EN_PROCESO. La fecha y hora de resolución se generan en el servidor.")
     @ApiResponse(responseCode = "201", description = "Informe creado e incidente resuelto",
             content = @Content(schema = @Schema(implementation = InformeResolucionResponseDTO.class)))
     public ResponseEntity<Object> registrar(
